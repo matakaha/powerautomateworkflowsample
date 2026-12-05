@@ -51,7 +51,7 @@ namespace TransactionProbe
                 // Invoke the custom implementation
                 ExecuteDataversePlugin(localPluginContext);
 
-                // Now exit - if the derived plugin has incorrectly registered overlapping event registrations, guard against multiple executions.
+                // Exit after executing the custom implementation.
                 return;
             }
             catch (FaultException<OrganizationServiceFault> orgServiceFault)
