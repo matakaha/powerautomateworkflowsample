@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImportExportXml version="9.2.26112.154" SolutionPackageVersion="9.2" languagecode="1041" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26112.154" OrganizationSchemaType="Standard" CRMServerServiceabilityVersion="9.2.26112.00154">
+  <SolutionManifest>
+    <UniqueName>Issue9ConcurrencyProbe</UniqueName>
+    <LocalizedNames>
+      <LocalizedName description="Issue 9 Concurrency Probe" languagecode="1041" />
+    </LocalizedNames>
+    <Descriptions />
+    <Version>1.0.0.0</Version>
+    <Managed>0</Managed>
+    <Publisher>
+      <UniqueName>DefaultPublisherorg7d8b4170</UniqueName>
+      <LocalizedNames>
+        <LocalizedName description="org7d8b4170 における既定の発行者" languagecode="1041" />
+      </LocalizedNames>
+      <Descriptions />
+      <CustomizationPrefix>new</CustomizationPrefix>
+      <CustomizationOptionValuePrefix>10000</CustomizationOptionValuePrefix>
+    </Publisher>
+    <RootComponents>
+      <RootComponent type="29" id="{57ef443a-a8c2-4f36-a1ed-27c4aa763a90}" behavior="0" />
+      <RootComponent type="29" id="{c970d496-7128-44d3-a4d0-35bcfef7bfe5}" behavior="0" />
+    </RootComponents>
+    <MissingDependencies />
+  </SolutionManifest>
+</ImportExportXml>

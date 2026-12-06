@@ -1,0 +1,359 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_issue9"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "On_Request": {
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 1,
+              "subscriptionRequest/entityname": "contact",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filterexpression": "firstname eq 'Issue9-Request-A'"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Parse_Request": {
+          "type": "ParseJson",
+          "inputs": {
+            "content": "@triggerOutputs()?['body/description']",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "operationId": { "type": "string", "format": "uuid" },
+                "accountId": { "type": "string", "format": "uuid" },
+                "stageId": { "type": "string", "format": "uuid" },
+                "peerOperationId": { "type": "string", "format": "uuid" },
+                "expectedRevision": { "type": "integer", "minimum": 0 },
+                "decision": { "type": "string", "enum": ["Approve", "Reject"] }
+              },
+              "required": ["operationId", "accountId", "stageId", "peerOperationId", "expectedRevision", "decision"]
+            }
+          },
+          "runAfter": {}
+        },
+        "Get_Stage": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "GetItem",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "accounts",
+              "recordId": "@body('Parse_Request')?['accountId']",
+              "$select": "name,description"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": { "Parse_Request": ["Succeeded"] }
+        },
+        "Snapshot": {
+          "type": "Compose",
+          "inputs": "@json(outputs('Get_Stage')?['body/description'])",
+          "runAfter": { "Get_Stage": ["Succeeded"] }
+        },
+        "Context": {
+          "type": "Compose",
+          "inputs": {
+            "operationId": "@body('Parse_Request')?['operationId']",
+            "accountId": "@body('Parse_Request')?['accountId']",
+            "stageId": "@body('Parse_Request')?['stageId']",
+            "requestedStageId": "@body('Parse_Request')?['stageId']",
+            "peerOperationId": "@body('Parse_Request')?['peerOperationId']",
+            "expectedRevision": "@body('Parse_Request')?['expectedRevision']",
+            "decision": "@body('Parse_Request')?['decision']",
+            "readState": "@outputs('Snapshot')",
+            "readAt": "@utcNow()",
+            "runId": "@workflow()?['run']?['name']",
+            "flowId": "@workflow()?['name']"
+          },
+          "runAfter": { "Snapshot": ["Succeeded"] }
+        },
+        "Initialize_Result": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              { "name": "Result", "type": "object", "value": { "code": "Unprocessed" } }
+            ]
+          },
+          "runAfter": { "Context": ["Succeeded"] }
+        },
+        "Check_Stage": {
+          "type": "If",
+          "expression": {
+            "and": [
+              { "equals": ["@body('Parse_Request')?['operationId']", "@triggerOutputs()?['body/contactid']"] },
+              { "startsWith": ["@outputs('Get_Stage')?['body/name']", "Issue9-CSP-"] },
+              { "equals": ["@outputs('Snapshot')?['stageId']", "@body('Parse_Request')?['stageId']"] },
+              { "equals": ["@outputs('Snapshot')?['revision']", "@body('Parse_Request')?['expectedRevision']"] },
+              { "equals": ["@outputs('Snapshot')?['status']", "Pending"] }
+            ]
+          },
+          "actions": {
+            "New_State": {
+              "type": "Compose",
+              "inputs": {
+                "stageId": "@if(and(equals(body('Parse_Request')?['decision'], 'Approve'), not(empty(outputs('Snapshot')?['nextStageId']))), outputs('Snapshot')?['nextStageId'], body('Parse_Request')?['stageId'])",
+                "nextStageId": null,
+                "revision": "@add(body('Parse_Request')?['expectedRevision'], 1)",
+                "status": "@if(equals(body('Parse_Request')?['decision'], 'Approve'), if(empty(outputs('Snapshot')?['nextStageId']), 'Approved', 'Pending'), 'Rejected')",
+                "operationId": "@body('Parse_Request')?['operationId']"
+              },
+              "runAfter": {}
+            },
+            "Mark_Reading": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "contacts",
+                  "recordId": "@triggerOutputs()?['body/contactid']",
+                  "item/description": "@string(union(outputs('Context'), json('{\"code\":\"Reading\"}')))"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": { "New_State": ["Succeeded"] }
+            },
+            "Race_Window": {
+              "type": "Until",
+              "expression": "@equals(outputs('Peer_Ready'), true)",
+              "limit": { "count": 60, "timeout": "PT2M" },
+              "operationOptions": "FailWhenLimitsReached",
+              "actions": {
+                "Peer_Record": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "contacts",
+                      "$select": "description",
+                      "$filter": "@concat('contactid eq ', body('Parse_Request')?['peerOperationId'])",
+                      "$top": 1
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Peer_Ready": {
+                  "type": "Compose",
+                  "inputs": "@if(empty(outputs('Peer_Record')?['body/value']), false, if(contains(json(first(outputs('Peer_Record')?['body/value'])?['description']), 'readState'), and(equals(json(first(outputs('Peer_Record')?['body/value'])?['description'])?['accountId'], body('Parse_Request')?['accountId']), equals(json(first(outputs('Peer_Record')?['body/value'])?['description'])?['requestedStageId'], body('Parse_Request')?['stageId']), equals(json(first(outputs('Peer_Record')?['body/value'])?['description'])?['readState']?['revision'], body('Parse_Request')?['expectedRevision']), equals(json(first(outputs('Peer_Record')?['body/value'])?['description'])?['readState']?['status'], 'Pending')), false))",
+                  "runAfter": { "Peer_Record": ["Succeeded"] }
+                },
+                "Pause_Peer_Check": {
+                  "type": "Wait",
+                  "inputs": { "interval": { "count": 2, "unit": "Second" } },
+                  "runAfter": { "Peer_Ready": ["Succeeded"] }
+                }
+              },
+              "runAfter": { "Mark_Reading": ["Succeeded"] }
+            },
+            "Commit_Stage": {
+              "type": "Changeset",
+              "kind": "ODataOpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ExecuteChangeset",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "actions": {
+                "Update_State": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateOnlyRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "accounts",
+                      "recordId": "@body('Parse_Request')?['accountId']",
+                      "item/description": "@string(outputs('New_State'))"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Create_Commit": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "CreateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "contacts",
+                      "item/contactid": "@body('Parse_Request')?['stageId']",
+                      "item/lastname": "Issue9-Commit",
+                      "item/parentcustomerid_account@odata.bind": "@concat('/accounts(', body('Parse_Request')?['accountId'], ')')",
+                      "item/description": "@string(union(outputs('Context'), outputs('New_State'), json('{\"code\":\"Accepted\"}')))"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "runAfter": { "Race_Window": ["Succeeded"] }
+            },
+            "Set_Accepted": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "Result",
+                "value": "@union(outputs('Context'), outputs('New_State'), json('{\"code\":\"Accepted\"}'))"
+              },
+              "runAfter": { "Commit_Stage": ["Succeeded"] }
+            },
+            "Failure_Details": {
+              "type": "Compose",
+              "inputs": {
+                "statusCode": "@actions('Create_Commit')?['outputs']?['statusCode']",
+                "nativeCode": "@actions('Create_Commit')?['outputs']?['body']?['error']?['code']",
+                "message": "@actions('Create_Commit')?['outputs']?['body']?['error']?['message']",
+                "updateStatusCode": "@actions('Update_State')?['outputs']?['statusCode']",
+                "updateError": "@actions('Update_State')?['outputs']?['body']?['error']"
+              },
+              "runAfter": { "Commit_Stage": ["Failed", "TimedOut"] }
+            },
+            "Classify_Failure": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "or": [
+                      { "equals": ["@outputs('Failure_Details')?['statusCode']", 409] },
+                      { "equals": ["@outputs('Failure_Details')?['statusCode']", 412] }
+                    ]
+                  },
+                  { "equals": ["@outputs('Failure_Details')?['nativeCode']", "0x80040237"] }
+                ]
+              },
+              "actions": {
+                "Set_Conflict": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "Result",
+                    "value": "@union(outputs('Context'), outputs('Failure_Details'), json('{\"code\":\"Conflict\",\"reason\":\"DuplicateStageCommit\"}'))"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {
+                  "Set_Technical_Error": {
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "Result",
+                      "value": "@union(outputs('Context'), outputs('Failure_Details'), json('{\"code\":\"TechnicalError\",\"reason\":\"ChangesetFailure\"}'))"
+                    },
+                    "runAfter": {}
+                  }
+                }
+              },
+              "runAfter": { "Failure_Details": ["Succeeded"] }
+            }
+          },
+          "else": {
+            "actions": {
+              "Set_Stale_Conflict": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "Result",
+                  "value": "@union(outputs('Context'), json('{\"code\":\"Conflict\",\"reason\":\"StaleStageOrRevision\"}'))"
+                },
+                "runAfter": {}
+              }
+            }
+          },
+          "runAfter": { "Initialize_Result": ["Succeeded"] }
+        },
+        "Final_Result": {
+          "type": "Compose",
+          "inputs": "@addProperty(if(equals(variables('Result')?['code'], 'Unprocessed'), union(outputs('Context'), json('{\"code\":\"TechnicalError\",\"reason\":\"UnhandledStageFailure\"}')), variables('Result')), 'completedAt', utcNow())",
+          "runAfter": { "Check_Stage": ["Succeeded", "Failed", "TimedOut"] }
+        },
+        "Write_Request_Result": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateOnlyRecord",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "contacts",
+              "recordId": "@triggerOutputs()?['body/contactid']",
+              "item/description": "@string(outputs('Final_Result'))"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": { "Final_Result": ["Succeeded"] }
+        },
+        "Fail_On_Technical_Error": {
+          "type": "If",
+          "expression": { "equals": ["@outputs('Final_Result')?['code']", "TechnicalError"] },
+          "actions": {
+            "Report_Technical_Error": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "ProbeTechnicalError",
+                  "message": "@string(outputs('Final_Result'))"
+                }
+              },
+              "runAfter": {}
+            }
+          },
+          "else": { "actions": {} },
+          "runAfter": { "Write_Request_Result": ["Succeeded"] }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
