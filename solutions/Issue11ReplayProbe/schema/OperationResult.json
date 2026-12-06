@@ -1,0 +1,44 @@
+{
+  "@odata.type": "Microsoft.Dynamics.CRM.EntityMetadata",
+  "SchemaName": "p11_OperationResult",
+  "DisplayName": {
+    "LocalizedLabels": [{ "Label": "Issue 11 Operation Result", "LanguageCode": 1041 }]
+  },
+  "DisplayCollectionName": {
+    "LocalizedLabels": [{ "Label": "Issue 11 Operation Results", "LanguageCode": 1041 }]
+  },
+  "Description": {
+    "LocalizedLabels": [{ "Label": "Isolated replay-verification results; not a production engine table.", "LanguageCode": 1041 }]
+  },
+  "OwnershipType": "UserOwned",
+  "IsActivity": false,
+  "HasActivities": false,
+  "HasNotes": false,
+  "Attributes": [
+    {
+      "@odata.type": "Microsoft.Dynamics.CRM.StringAttributeMetadata",
+      "AttributeType": "String",
+      "AttributeTypeName": { "Value": "StringType" },
+      "SchemaName": "p11_Name",
+      "DisplayName": {
+        "LocalizedLabels": [{ "Label": "Operation name", "LanguageCode": 1041 }]
+      },
+      "IsPrimaryName": true,
+      "RequiredLevel": { "Value": "None" },
+      "FormatName": { "Value": "Text" },
+      "MaxLength": 100
+    },
+    {
+      "@odata.type": "Microsoft.Dynamics.CRM.MemoAttributeMetadata",
+      "AttributeType": "Memo",
+      "AttributeTypeName": { "Value": "MemoType" },
+      "SchemaName": "p11_Payload",
+      "DisplayName": {
+        "LocalizedLabels": [{ "Label": "Canonical request and final result", "LanguageCode": 1041 }]
+      },
+      "RequiredLevel": { "Value": "None" },
+      "Format": "TextArea",
+      "MaxLength": 100000
+    }
+  ]
+}
