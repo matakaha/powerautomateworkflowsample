@@ -189,3 +189,73 @@ Custom APIをActionとして呼び出し、同期プラグインをメイン処�
 - ローカル回帰テストは `src\plugins\TransactionProbe\tests\VerifyPackage.ps1` をPowerShellで実行する。一時ディレクトリでソース変更前後にビルドし、同じパッケージ内のDLLがそれぞれビルド結果と一致することを確認する。
 - 同じレコードで状態更新後と履歴作成後のそれぞれに意図的な例外を発生させ、両ケースで期待した例外を受信した。各呼び出し後の状態は `1`、履歴は同じID・値の `1件` のままだった。履歴作成後のケースでは、状態更新と新しい履歴の作成がともに確定しないことを観測した。
 - 両試行の合成レコードと検証用API、パッケージ、テーブル、ソリューション、Publisherを削除し、アセンブリとプラグイン型を含めて残存しないことを確認した。組織の監査設定は無効、プラグイントレース設定は `0`（Off）だった。その他のプラットフォーム側ログと保持期間は未確認である。
+
+### Issue #7 の Power Automate changeset 検証
+
+#### 目的・対象
+
+- 全体の問いは、Power Automateと標準Dataverse機能だけで承認ワークフローエンジンが成立するか。Issue #7は、その一部分として関連書き込みの原子性だけを検証する。同時操作の競合制御、冪等性、応答喪失後の再送、方式の採用決定は今回の対象外。
+- 対象は `Sandbox-WorkFlow`（`https://org7d8b4170.crm7.dynamics.com/`）の検証専用ソリューション `Issue7ChangeSetProbe` とフロー `Issue 7 ChangeSet Atomicity Probe`（Workflow ID `f745ceef-83f0-f111-a5ee-7ced8deaf4e4`）。既存エンジンや他環境は変更しない。
+- フロー実行の処理には、標準Dataverseコネクタのみを使用する。ソース管理・インポート・メタデータと行の読取にはCLIを使用するが、プラグイン、Custom API、外部SDK、カスタムコードを承認処理として実行しない。
+
+#### 以前の試行と判定の訂正
+
+- 更新前は、入力を使用しないAccount・Contactの逐次作成フローだった。2026-12-05 08:19:37–08:19:41 UTCの成功実行は合成行の作成であり、原子性の証拠ではない。
+- 2026-12-06、対象環境へのフロー更新と正常・失敗ケースの実行について明示承認を得た。最初の案は通常の `Scope` に `inputs` を付け、有効化時に `PropertyNotAllowed` で拒否された。次に `inputs` を除去してインポート・有効化したが、これは通常の `Scope` であり、changesetではなかった。
+- その通常Scopeでは、Account更新とContact更新を成功させた後、存在しないContactを指定して再実行した。成功実行名は `08584050738555373070945631407CU47`、失敗実行名は `08584050738112675504265844227CU35`。利用者報告では失敗側のAccount更新は成功、Contact更新はNot Foundで失敗した。
+- 両実行後の再読取はAccount=`ISSUE7-FAIL-20261206-01`、Contact=`ISSUE7-SUCCESS-20261206-01`で、部分更新を観測した。ただし、通常Scopeの結果をDataverse changesetの原子性の反証として扱ってはいけない。
+- 利用者が共有したmanaged solution 1.0.0.2のWorkflow JSONも、ソースと同じ通常Scopeだった。エクスポートとの一致をもって正式なchangesetと断定した以前の記述は取り消す。
+- 承認後に合成Account `941c909a-84f0-f111-a5ee-7ced8deaf4e4` を `INITIAL-STATE`、合成Contact `e7a48e98-84f0-f111-a5ee-000d3a529b36` を `INITIAL-HISTORY` に戻し、2026-12-06の継続調査でも両初期値を確認した。
+- PACとFlowRunテーブルには旧実行1件しか現れず、追加実行の詳細は利用者の実行画面とURLから確認した。FlowRunの保持期間は28日。これは監査記録の保持期間を確認したものではない。
+
+#### 正式なchangesetの確認と再実測の準備
+
+- 対象環境で次の読取コマンドが成功した。返されたコネクタのSwaggerから `ExecuteChangeset` の定義を確認した。
+
+  ```powershell
+  pac connectivity get-connector-by-id --environment https://org7d8b4170.crm7.dynamics.com --connector-id shared_commondataserviceforapps --filter "environment eq '88378b33-950e-ecf4-ae51-2843063e3abb'" --json
+  ```
+
+- `ExecuteChangeset` は `$batch` へのPOSTで、`x-ms-operation-type=Changeset`、`x-ms-operation-kind=ODataOpenApiConnection`。許可された子操作は `CreateRecord`、`UpdateRecord`、`UpdateOnlyRecord`、`DeleteRecord`。修正前の通常Scopeには、これらの型・種別・親操作指定がなかった。
+- [フローソース](../../solutions/Issue7ChangeSetProbe/src/Workflows/Issue7ChangeSetAtomicityProbe-F745CEEF-83F0-F111-A5EE-7CED8DEAF4E4.json)を `Changeset` 型・`ODataOpenApiConnection` 種別に修正した。AccountのDescription更新を合成状態更新、Accountに紐づくContactの新規作成を合成履歴追加として、同じchangesetに含める。実際の承認状態や業務テーブルのスキーマを採用するものではない。
+- 手動入力は `AccountRowId`、`HistoryRowId`、`Marker`。内部キー `text_1` の用途は、既存Contactの更新対象IDから新規履歴のContact IDに変わる。新規行のGUIDは実行前に用意し、changeset内の先行アクション出力は参照しない。
+- 正常ケースでは、Accountの更新と履歴Contactの作成・関連付けがともに確定することを確認する。失敗ケースでは同じ履歴IDを再使用して主キー重複を発生させ、Accountに失敗用Markerが残らず、成功時の履歴が同じID・値の1件のままであることを確認する。失敗直後の再読取を終えるまで、復元は行わない。
+- フロー所有者のDataverseロールはシステム管理者・Basicユーザー。新規履歴ID `dccb4e4d-61bc-47dd-922c-ea4c81bb679d` は未存在と確認した。
+- ソリューション1.0.0.3のローカルパック後、利用者から更新・2ケース実行・状態復元と今回新規履歴のみの削除の承認を得てインポートした。一括公開はしていない。`Changeset` 型の親に `inputs.parameters={}` を置いた案は、有効化時に `InvalidTemplate`（changeset scopeはinput parametersをサポートしない）で拒否された。一方、親 `inputs` 全体を除いた案も `WorkflowRunActionInputsPropertyMissing` で拒否された。両段階ではDraftのままで実行していない。
+- 親 `inputs` に `host`（`ExecuteChangeset` と接続参照）・`authentication` を残し、`parameters` プロパティを付けない定義で再パック・インポート・有効化が成功した。再読取で `statecode=1`、PACのアクション一覧で `Changeset`／`ODataOpenApiConnection` と親hostの `ExecuteChangeset`、子の `UpdateOnlyRecord`／`CreateRecord` を確認した。通常Scopeの受理をchangesetの証拠とした以前の試行とは区別する。
+- 成功実行前の2026-12-06 05:44:58 UTC時点で、Accountは `INITIAL-STATE`、今回の履歴IDは0件。
+
+#### 正式なchangesetの実測
+
+| ケース | 入力・実行名 | 再読取した状態・履歴 | 判定 |
+| --- | --- | --- | --- |
+| 正常 | Account ID `941c909a-84f0-f111-a5ee-7ced8deaf4e4`、History ID `dccb4e4d-61bc-47dd-922c-ea4c81bb679d`、Marker `ISSUE7-CS-SUCCESS-20261206-02`。実行名 `08584050705102468667857080731CU52`、利用者報告 `Succeeded` | 2026-12-06 05:54:35 UTCにAccountと新規履歴のDescriptionがともに成功Marker、履歴は指定IDの1件で、Accountへの関連付けも一致 | 合成状態更新と履歴追加がともに確定 |
+| 履歴作成の主キー重複による途中失敗 | 同じAccount・履歴ID、Marker `ISSUE7-CS-FAIL-20261206-02`。実行名 `08584050703141520131843113648CU43`、利用者報告 `Failed`。`Create_History` のエラーは `A record with matching key values already exists.` | 復元や削除を行う前の2026-12-06 05:57:30 UTCに再読取。Accountと履歴はともに成功Markerのまま、履歴IDとAccountへの関連付けは同じで1件。失敗Markerは残らなかった | このケースでは部分更新なし |
+
+- 成功実行後の読取から失敗実行後の読取まで、フロー以外の状態復元・履歴変更・削除は行っていない。補償処理による書き戻しを原子性と誤認した結果ではない。
+- 正式な `Changeset` 型を使った今回の「合成状態更新＋履歴新規作成」では、正常時の両書き込み確定と、履歴作成失敗時に部分更新が残らないことを確認した。以前の通常Scopeでの部分更新は、changesetの不具合を示す証拠ではない。
+- この結果はPower AutomateとDataverseの標準機能で対象書き込みの原子性を実現できる判断材料である。承認エンジン全体の成立、全失敗条件、削除を含む操作、排他・冪等性・再送処理まで実証したものではなく、C#不要や方式採用は結論づけない。
+
+#### 制約・残るリスク・後片付け
+
+- [公式changeset資料](https://learn.microsoft.com/en-us/power-automate/dataverse/change-set)では、子アクションはDataverse行の追加・更新・削除に限定され、組み込みアクションや先行子アクション出力の参照は使えない。新デザイナーでは非対応とされている。
+- 原子性が確認できても、認可、異なる操作の競合、操作IDの一意性、再送と結果回復まで成立する証拠にはならない。C#の必要・不要や本番方式は決定しない。
+- 後片付けは対象IDと影響を提示して明示確認を得てから実施した。共有接続や既定Publisherを検証専用とみなして削除しない。
+- 実測後の読取では組織の監査は無効（`isauditenabled=false`）、プラグイントレースはOff（`plugintracelogsetting=0`）、FlowRun保持は28日（`2419200`秒）。既存の監査ログが存在しないことや、Maker portal・サービス側の全ログの保持期間を確認したものではない。設定は変更していない。
+- 2026-12-06 05:58:26 UTC、承認済みの限定した後片付けとしてAccountのDescriptionを `INITIAL-STATE` に戻し、今回新規作成した履歴Contact `dccb4e4d-61bc-47dd-922c-ea4c81bb679d` を削除した。期待する値・関連付けを再確認し、ETag付きの条件付き更新・削除を行った。Accountの初期値、新規履歴0件、旧Contactの `INITIAL-HISTORY` を再読取した。
+- 続けて追加承認を得て、検証フローを停止・削除し、検証専用接続参照 `49d33767-83f0-f111-a5ee-7ced8deaf4e4`、アンマネージドソリューション `bd975095-82f0-f111-a5ee-7ced8d2f96c9`、旧合成Contact・合成Accountを削除した。接続参照の削除依存関係は対象フローだけで、フロー削除後に0件を確認した。合成行は名前・初期値・関連Contactおよび関連活動がないことを確認して条件付き削除した。
+- 2026-12-06 06:02:12 UTC、対象名の全Workflow（Activationを含む）、接続参照、ソリューション、合成Account、旧・新Contact、対象IDのsolutioncomponentを照会し、すべて0件を確認した。共有のDataverse接続は操作していない。既定Publisherは残存している。
+- 同時点のFlowRunには、合成行作成の旧実行1件と通常Scopeの成功・失敗2件が残っていた。今回の正式changesetの2実行は、まだFlowRun照会には現れなかった。フロー削除がすべての実行記録を即時削除するとは扱わず、28日の保持設定は変更していない。今回の実行名・画面結果と前後のDataverse読取結果は上記に記録した。
+
+#### Issue #7の受け入れ条件との対応
+
+| 条件 | 対応・結果 |
+| --- | --- |
+| 1. 初期状態・権限・変更前の明示確認 | 合成行の初期値とフロー所有者ロールを読取。変更・実測・後片付けは各対象を提示して承認後に実施 |
+| 2. 正常時の状態・履歴の更新 | 合成Accountの状態Marker更新と、関連する履歴Contact1件の新規作成を再読取で確認 |
+| 3. 安全な途中失敗・部分更新の有無 | 履歴IDの主キー重複を発生させ、補償処理前の読取で状態・既存履歴とも成功時から変わらないことを確認 |
+| 4. 標準フロー・コネクタのみで検証 | 処理は `ExecuteChangeset`、`UpdateOnlyRecord`、`CreateRecord`。プラグイン・Custom API・外部SDK・カスタムコードによる処理なし |
+| 5. 結果・制約・未検証事項・リスク | 通常Scopeとの区別、正式changesetの結果、入力・出力参照等の制約、競合・冪等性・再送等が対象外であることを記録 |
+| 6. 後片付け・残存・ログ保持 | 検証コンポーネントと合成行の削除・0件確認、残るFlowRunと28日設定、監査・トレース設定および未確認のサービス側ログを記録 |
+
+検証結果とソースは本リポジトリに保持する。IssueのクローズやGitHubへの変更反映は、この実測記録だけで自動的に実施しない。

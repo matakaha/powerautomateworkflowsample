@@ -1,0 +1,144 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_ebffb"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "metadata": {
+            "operationMetadataId": "fca59c4a-49e8-4024-89ad-ec610cc337da"
+          },
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "AccountRowId",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "GUID of the synthetic account row",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_1": {
+                  "title": "HistoryRowId",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "GUID for a new synthetic history contact; reuse it to test duplicate-create rollback",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_2": {
+                  "title": "Marker",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Synthetic value written to both test records",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "text",
+                "text_1",
+                "text_2"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Perform_a_changeset_request": {
+          "type": "Changeset",
+          "kind": "ODataOpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ExecuteChangeset",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "authentication": {
+              "type": "Raw",
+              "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+            }
+          },
+          "actions": {
+            "Update_Account": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "5227173c-260b-48b8-94bd-ac897e0665d6"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "accounts",
+                  "recordId": "@triggerBody()?['text']",
+                  "item/description": "@triggerBody()?['text_2']"
+                },
+                "authentication": {
+                  "type": "Raw",
+                  "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                }
+              }
+            },
+            "Create_History": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "ffd603c5-4e79-4324-9d7c-b0c8ded2a911"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "CreateRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "contacts",
+                  "item/contactid": "@triggerBody()?['text_1']",
+                  "item/lastname": "Issue7-CSP-History",
+                  "item/description": "@triggerBody()?['text_2']",
+                  "item/parentcustomerid_account@odata.bind": "@concat('/accounts(', triggerBody()?['text'], ')')"
+                },
+                "authentication": {
+                  "type": "Raw",
+                  "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                }
+              }
+            }
+          },
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "ea9ad997-706c-400b-be03-a5d159f9f21f"
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
