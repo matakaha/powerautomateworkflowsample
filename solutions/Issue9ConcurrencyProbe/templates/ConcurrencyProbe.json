@@ -155,6 +155,7 @@
               "type": "Until",
               "expression": "@equals(outputs('Peer_Ready'), true)",
               "limit": { "count": 60, "timeout": "PT2M" },
+              "operationOptions": "FailWhenLimitsReached",
               "actions": {
                 "Peer_Record": {
                   "type": "OpenApiConnection",
