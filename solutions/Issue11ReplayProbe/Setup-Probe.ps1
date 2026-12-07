@@ -21,6 +21,7 @@ if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($token)) {
     throw 'Unable to obtain a Dataverse token.'
 }
 $headers = @{ Authorization = "Bearer $token"; Accept = 'application/json'; 'OData-Version' = '4.0'; 'OData-MaxVersion' = '4.0' }
+if (Test-Path -LiteralPath $OutputPath) { throw 'Setup report already exists; choose a new OutputPath to preserve cleanup IDs.' }
 $report = [ordered]@{
     status = 'Incomplete'
     environment = $org
