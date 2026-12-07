@@ -1,0 +1,33 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<EntityRelationships xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <EntityRelationship Name="business_unit_p13_attemptresult" />
+  <EntityRelationship Name="business_unit_p13_history" />
+  <EntityRelationship Name="business_unit_p13_instance" />
+  <EntityRelationship Name="business_unit_p13_operationresult" />
+  <EntityRelationship Name="business_unit_p13_request" />
+  <EntityRelationship Name="lk_p13_attemptresult_createdby" />
+  <EntityRelationship Name="lk_p13_attemptresult_modifiedby" />
+  <EntityRelationship Name="lk_p13_history_createdby" />
+  <EntityRelationship Name="lk_p13_history_modifiedby" />
+  <EntityRelationship Name="lk_p13_instance_createdby" />
+  <EntityRelationship Name="lk_p13_instance_modifiedby" />
+  <EntityRelationship Name="lk_p13_operationresult_createdby" />
+  <EntityRelationship Name="lk_p13_operationresult_modifiedby" />
+  <EntityRelationship Name="lk_p13_request_createdby" />
+  <EntityRelationship Name="lk_p13_request_modifiedby" />
+  <EntityRelationship Name="owner_p13_attemptresult" />
+  <EntityRelationship Name="owner_p13_history" />
+  <EntityRelationship Name="owner_p13_instance" />
+  <EntityRelationship Name="owner_p13_operationresult" />
+  <EntityRelationship Name="owner_p13_request" />
+  <EntityRelationship Name="team_p13_attemptresult" />
+  <EntityRelationship Name="team_p13_history" />
+  <EntityRelationship Name="team_p13_instance" />
+  <EntityRelationship Name="team_p13_operationresult" />
+  <EntityRelationship Name="team_p13_request" />
+  <EntityRelationship Name="user_p13_attemptresult" />
+  <EntityRelationship Name="user_p13_history" />
+  <EntityRelationship Name="user_p13_instance" />
+  <EntityRelationship Name="user_p13_operationresult" />
+  <EntityRelationship Name="user_p13_request" />
+</EntityRelationships>

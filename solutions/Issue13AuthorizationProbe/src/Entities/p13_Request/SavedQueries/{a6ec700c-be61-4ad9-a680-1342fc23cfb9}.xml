@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{a6ec700c-be61-4ad9-a680-1342fc23cfb9}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="p13_name" select="1" icon="1" preview="1">
+        <row name="result" id="p13_requestid">
+          <cell name="p13_name" width="300" />
+          <cell name="createdon" width="125" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" mapping="logical">
+        <entity name="p13_request">
+          <attribute name="p13_requestid" />
+          <attribute name="p13_name" />
+          <attribute name="createdon" />
+          <order attribute="p13_name" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="アクティブなIssue 13 Request records" languagecode="1041" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>
