@@ -65,7 +65,12 @@ try {
     if (@($activities.value).Count -ne 0) { throw 'Related activities exist; refusing cascade deletion.' }
     foreach ($id in @('9b573154-3f45-484e-b21f-299f6816ec41', '00be86c2-22b1-4e50-a216-f855ff92227c')) {
         $uri = "workflows($id)"
-        $w = Invoke-Cleanup Get ($uri + '?$select=name,statecode')
+        try {
+            $w = Invoke-Cleanup Get ($uri + '?$select=name,statecode')
+        } catch {
+            if ([int]$_.Exception.Response.StatusCode -eq 404) { continue }
+            throw
+        }
         if ($w.name -notin @('Issue 11 Replay Probe A', 'Issue 11 Replay Probe B')) { throw 'Unexpected workflow.' }
         $deps = Invoke-Cleanup Get "RetrieveDependenciesForDelete(ObjectId=$id,ComponentType=29)"
         if (@($deps.value).Count -ne 0) { throw 'Workflow has external deletion dependencies.' }
