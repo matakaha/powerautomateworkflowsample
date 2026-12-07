@@ -29,10 +29,10 @@ if ($manifest.environment -ne $org -or -not $manifest.licenseConfirmedByUser) {
     throw 'The private user manifest must match the approved environment and license confirmation.'
 }
 $aliases = @($manifest.directoryUsers.Keys)
-if ($aliases.Count -lt 3 -or $aliases.Count -gt 4 -or
+if ($aliases.Count -ne 4 -or
     @($aliases | Where-Object { $_ -notin @('Applicant', 'ApproverA', 'ApproverB', 'Unrelated') }).Count -ne 0 -or
-    @(@('Applicant', 'ApproverA', 'ApproverB') | Where-Object { $_ -notin $aliases }).Count -ne 0) {
-    throw 'Select three or four distinct test users with the required role aliases.'
+    @(@('Applicant', 'ApproverA', 'ApproverB', 'Unrelated') | Where-Object { $_ -notin $aliases }).Count -ne 0) {
+    throw 'Select four distinct test users with the required role aliases.'
 }
 $directoryIds = foreach ($alias in $aliases) {
     if (-not $manifest.directoryUsers[$alias].accountEnabled) {
