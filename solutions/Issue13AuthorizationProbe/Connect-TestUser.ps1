@@ -24,7 +24,7 @@ $cache = [System.IO.Path]::GetFullPath($AuthCachePath)
 $repository = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 if ($cache -eq [System.IO.Path]::GetPathRoot($cache) -or
     $cache -eq $repository -or
-    $cache.StartsWith($repository + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    $cache.StartsWith($repository + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Keep native authentication caches in a private directory outside the repository.'
 }
 $previousConfig = $env:AZURE_CONFIG_DIR
