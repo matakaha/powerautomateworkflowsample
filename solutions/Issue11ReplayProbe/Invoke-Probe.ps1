@@ -10,6 +10,7 @@ $base = $EnvironmentUrl.AbsoluteUri.TrimEnd('/') + '/api/data/v9.2/'
 $token = az account get-access-token --resource $EnvironmentUrl.AbsoluteUri.TrimEnd('/') --query accessToken -o tsv
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($token)) { throw 'Dataverse token acquisition failed.' }
 $headers = @{ Authorization = "Bearer $token"; Accept = 'application/json'; 'OData-Version' = '4.0'; 'OData-MaxVersion' = '4.0' }
+if (Test-Path -LiteralPath $OutputPath) { throw 'Measurement report already exists; choose a new OutputPath to preserve evidence and cleanup IDs.' }
 $report = [ordered]@{
     status = 'Incomplete'; startedAt = [DateTime]::UtcNow.ToString('o')
     fixtures = [System.Collections.Generic.List[object]]::new()
