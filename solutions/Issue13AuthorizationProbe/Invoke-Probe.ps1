@@ -189,6 +189,26 @@ function Test-SameBusinessResult {
     return $true
 }
 
+function Assert-PublicHistory {
+    param([object[]]$Entries, [object[]]$StoredHistory)
+    Assert-Probe ($Entries.Count -eq $StoredHistory.Count) 'Public history contains every recorded decision exactly once'
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $Entries) {
+        Assert-Probe ($entry -is [System.Collections.IDictionary]) 'Public history entries are projected business records'
+        $matched = @($StoredHistory | Where-Object id -eq $entry.stageId)
+        Assert-Probe ($matched.Count -eq 1 -and $seen.Add([string]$entry.stageId)) 'Public history identifies one distinct recorded stage'
+        $stored = $matched[0].payload | ConvertFrom-Json -AsHashtable
+        $expected = @{
+            stageId = $stored.request.stageId
+            actorId = $stored.request.actorId
+            decision = $stored.request.decision
+            reason = $stored.request.reason
+            receivedAt = $stored.audit.receivedAt
+        }
+        Assert-Probe (Test-SameBusinessResult $entry $expected) 'History exposes only the approved business fields, never Final request/result/audit or operation IDs'
+    }
+}
+
 function New-Operation {
     param([object]$Fixture, [object]$State = $Fixture.initial, [string]$Decision = 'Approve', [string]$Reason = '')
     [ordered]@{
@@ -305,19 +325,28 @@ try {
     Assert-Probe ($afterFirst.state.revision -eq 1 -and $afterFirst.history.Count -eq 1 -and $afterFirst.results.Count -eq 1) 'Three protected writes committed exactly once'
     if ($CaseSet -eq 'All') {
         $historyQuery = New-Operation $main -Decision 'GetHistory'
-        $h = Assert-UnchangedRequest $main $historyQuery 'Applicant' 'ReadAccepted'
-        Assert-Probe (@($h.ack.result).Count -eq 1) 'Authorized history query returns the recorded decision'
+        foreach ($actor in @('Applicant', 'ApproverA', 'ApproverB')) {
+            $h = Assert-UnchangedRequest $main $historyQuery $actor 'ReadAccepted'
+            Assert-PublicHistory @($h.ack.result) $afterFirst.history
+        }
         Assert-UnchangedRequest $main $historyQuery 'Unrelated' 'Forbidden' | Out-Null
         Run-Request (New-Operation $main $afterFirst.state) 'ApproverB' | Out-Null
         $beforeReplay = Read-Engine $main
+        foreach ($actor in @('Applicant', 'ApproverA', 'ApproverB')) {
+            $h = Assert-UnchangedRequest $main $historyQuery $actor 'ReadAccepted'
+            Assert-PublicHistory @($h.ack.result) $beforeReplay.history
+        }
+        Assert-UnchangedRequest $main $historyQuery 'Unrelated' 'Forbidden' | Out-Null
         $replay = Assert-UnchangedRequest $main $original 'ApproverA' 'Accepted'
         Assert-Probe ($replay.ack.replayed -and -not $replay.ack.newlyApplied -and
             (Test-SameBusinessResult $replay.ack.result $accepted.ack.result)) 'Former approver receives the original result after the next stage completes'
         $getResult = New-Operation $main -Decision 'GetResult'
         $getResult.operationId = $original.operationId
         Assert-UnchangedRequest $main $getResult 'ApproverA' 'Accepted' | Out-Null
+        Assert-UnchangedRequest $main $getResult 'Applicant' 'Forbidden' | Out-Null
         Assert-UnchangedRequest $main $getResult 'ApproverB' 'Forbidden' | Out-Null
         Assert-UnchangedRequest $main $getResult 'Unrelated' 'Forbidden' | Out-Null
+        Assert-UnchangedRequest $main $original 'Applicant' 'Forbidden' | Out-Null
         Assert-UnchangedRequest $main $original 'ApproverB' 'Forbidden' | Out-Null
         $changed = [ordered]@{}; foreach ($key in $original.Keys) { $changed[$key] = $original[$key] }; $changed.reason = 'Different reason'
         Assert-UnchangedRequest $main $changed 'ApproverA' 'ContentMismatch' | Out-Null

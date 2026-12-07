@@ -306,7 +306,20 @@ function New-AuthorizationFlow {
                 '$filter' = "@concat('p13_instancekey eq ''', outputs('Canonical')?['instanceId'], '''')"
             }
             History_Complete = New-If "@empty(outputs('Get_History')?['body']?['@odata.nextLink'])" ([ordered]@{
-                History_Items = @{ type = 'Select'; inputs = @{ from = "@outputs('Get_History')?['body/value']"; select = "@json(item()?['p13_payload'])" }; runAfter = @{} }
+                History_Items = @{
+                    type = 'Select'
+                    inputs = @{
+                        from = "@outputs('Get_History')?['body/value']"
+                        select = @{
+                            stageId = "@json(item()?['p13_payload'])?['request']?['stageId']"
+                            actorId = "@json(item()?['p13_payload'])?['request']?['actorId']"
+                            decision = "@json(item()?['p13_payload'])?['request']?['decision']"
+                            reason = "@json(item()?['p13_payload'])?['request']?['reason']"
+                            receivedAt = "@json(item()?['p13_payload'])?['audit']?['receivedAt']"
+                        }
+                    }
+                    runAfter = @{}
+                }
                 Return_History = New-Set 'Ack' @{ code = 'ReadAccepted'; replayed = $false; newlyApplied = $false; result = "@body('History_Items')" } @{ History_Items = @('Succeeded') }
             }) @{ History_Too_Large = New-AuthAck 'TechnicalError' 'HistoryPaginationRequired' } @{ Get_History = @('Succeeded') }
         }) @{} @{ State_Query = @('Succeeded', 'Failed', 'TimedOut') }

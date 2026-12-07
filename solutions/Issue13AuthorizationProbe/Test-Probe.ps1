@@ -52,6 +52,35 @@ if (-not (Test-SameBusinessResult ([ordered]@{ code = 'Accepted'; revision = 1 }
     throw 'Immutable result comparison must ignore field order but reject changed values.'
 }
 
+. (Import-ProbeFunction 'Invoke-Probe.ps1' 'Assert-PublicHistory')
+function Assert-Probe { param([bool]$Condition, [string]$Name) if (-not $Condition) { throw "History regression: $Name" } }
+$stage = '00000000-0000-0000-0000-000000000005'
+$storedFinal = @{
+    phase = 'Final'
+    request = @{ stageId = $stage; actorId = $setup.users.ApproverA.userId; decision = 'Approve'; reason = ''; operationId = 'private-operation-id' }
+    result = @{ code = 'Accepted'; operationId = 'private-operation-id'; revision = 1 }
+    audit = @{ receivedAt = '2026-12-07T00:00:00Z'; runId = 'private-run-id' }
+    futureInternalField = 'not-for-history'
+}
+$storedHistory = @(@{ id = $stage; payload = $storedFinal | ConvertTo-Json -Depth 10 -Compress })
+$historyPayload = $storedHistory[0].payload | ConvertFrom-Json -AsHashtable
+$publicEntry = @{
+    stageId = $stage; actorId = $setup.users.ApproverA.userId; decision = 'Approve'
+    reason = ''; receivedAt = $historyPayload.audit.receivedAt
+}
+Assert-PublicHistory @($publicEntry) $storedHistory
+$extraField = $publicEntry.Clone()
+$extraField.operationId = 'private-operation-id'
+foreach ($invalid in @($storedFinal, $extraField)) {
+    $rejected = $false
+    try { Assert-PublicHistory @($invalid) $storedHistory } catch {
+        if (-not $_.Exception.Message.StartsWith('History regression: ')) { throw }
+        $rejected = $true
+    }
+    if (-not $rejected) { throw 'History validation must reject the old raw Final payload and added private fields.' }
+}
+Remove-Item Function:\Assert-Probe
+
 . (Import-ProbeFunction 'Invoke-Probe.ps1' 'Get-ActorToken')
 $tokens = @{}
 $previousConfig = $env:AZURE_CONFIG_DIR
@@ -95,6 +124,18 @@ try {
 foreach ($synchronize in @($false, $true)) {
     $flow = New-AuthorizationFlow -RequestFilter "p13_route eq 'A'" -EnableSynchronization $synchronize
     Assert-FlowActions $flow.properties.definition.actions 0 ([System.Collections.Generic.HashSet[string]]::new())
+    $select = $flow.properties.definition.actions.History_Query.actions.History_Complete.actions.History_Items.inputs.select
+    if ($select -isnot [System.Collections.IDictionary]) { throw 'Generated history must project fields, not return the raw payload.' }
+    $projected = @{}
+    foreach ($key in $select.Keys) {
+        if ($select[$key] -notmatch "^@json\(item\(\)\?\['p13_payload'\]\)\?\['(?<section>request|audit)'\]\?\['(?<field>[A-Za-z]+)'\]$") {
+            throw 'Unexpected public-history projection expression.'
+        }
+        $projected[$key] = $historyPayload[$Matches.section][$Matches.field]
+    }
+    if (-not (Test-SameBusinessResult $projected $publicEntry)) {
+        throw 'Generated history leaked or lost fields when projecting an internal Final payload.'
+    }
 }
 foreach ($case in @(
     @{ File = 'Setup-Probe.ps1'; Arguments = @{ EnvironmentUrl = 'https://invalid.example'; UserManifestPath = 'unused'; ConnectionName = 'unused'; OutputPath = 'unused'; ConfirmedEnvironmentChange = $false }; Error = 'Explicit approval and an HTTPS Dataverse environment are required.' },
@@ -110,4 +151,4 @@ foreach ($case in @(
     }
     if (-not $rejected) { throw 'An unapproved operation was not rejected.' }
 }
-Write-Output 'PASS: offline role, fixture, immutable-result, token-renewal, flow-structure and approval-gate regression checks.'
+Write-Output 'PASS: offline role, fixture, immutable-result, public-history, token-renewal, flow-structure and approval-gate regression checks.'
