@@ -293,7 +293,7 @@ function New-FlowDefinition {
                 Read_Snapshot = New-Compose "@json(outputs('Get_Stage')?['body/description'])"
                 Save_Snapshot = New-Set 'Snapshot' "@outputs('Read_Snapshot')" @{ Read_Snapshot = @('Succeeded') }
                 Save_Read_Time = New-Set 'ReadAt' "@utcNow()" @{ Save_Snapshot = @('Succeeded') }
-                Reading_Context = New-Compose @{ canonical = "@outputs('Canonical')"; readState = "@variables('Snapshot')"; readAt = "@variables('ReadAt')" } @{ Save_Read_Time = @('Succeeded') }
+                Reading_Context = New-Compose @{ canonical = @{ accountId = "@outputs('Canonical')?['accountId']"; stageId = "@outputs('Canonical')?['stageId']" }; readState = "@variables('Snapshot')"; readAt = "@variables('ReadAt')" } @{ Save_Read_Time = @('Succeeded') }
                 Current_Stage = New-If @{ and = @(
                     @{ equals = @("@variables('Snapshot')?['stageId']", "@outputs('Canonical')?['stageId']") },
                     @{ equals = @("@variables('Snapshot')?['revision']", "@outputs('Canonical')?['expectedRevision']") },
