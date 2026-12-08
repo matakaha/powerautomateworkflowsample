@@ -26,7 +26,7 @@ if (@(Read-UserRoleIds ([guid]::Empty))[0] -ne $script:mockRoles[0].roleid) { th
 Remove-Item Function:\Invoke-SetupRequest
 
 . (Import-ProbeFunction 'Invoke-Probe.ps1' 'New-Fixture')
-. (Import-ProbeFunction 'Invoke-Probe.ps1' 'Test-SameBusinessResult')
+. (Import-ProbeFunction '..\Probe.Client.ps1' 'Test-SameBusinessResult')
 $report = @{ fixtures = [System.Collections.Generic.List[object]]::new() }
 $priorFixtures = 0
 $setup = @{ users = @{
@@ -81,7 +81,7 @@ foreach ($invalid in @($storedFinal, $extraField)) {
 }
 Remove-Item Function:\Assert-Probe
 
-. (Import-ProbeFunction 'Invoke-Probe.ps1' 'Get-ActorToken')
+. (Import-ProbeFunction '..\Probe.Client.ps1' 'Get-ActorToken')
 $tokens = @{}
 $previousConfig = $env:AZURE_CONFIG_DIR
 $base = 'https://invalid.example/api/data/v9.2/'
