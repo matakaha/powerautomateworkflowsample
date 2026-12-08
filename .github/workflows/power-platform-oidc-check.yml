@@ -1,0 +1,41 @@
+name: Power Platform OIDC check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  who-am-i:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Run this workflow from main." >&2
+            exit 1
+          fi
+
+      - name: Install Power Platform CLI
+        uses: microsoft/powerplatform-actions/actions-install@6e91314a9c6e694ea5c894fe8c40e09d73aa892b
+        with:
+          pac-version-override: 2.4.1
+
+      - name: Check Dataverse identity
+        id: whoami
+        uses: microsoft/powerplatform-actions/who-am-i@6e91314a9c6e694ea5c894fe8c40e09d73aa892b
+        with:
+          environment-url: ${{ secrets.PP_DEV_ENVIRONMENT_URL }}
+          app-id: ${{ secrets.PP_DEV_APP_ID }}
+          tenant-id: ${{ secrets.PP_TENANT_ID }}
+
+      - name: Verify environment ID was returned
+        env:
+          ENVIRONMENT_ID: ${{ steps.whoami.outputs.environment-id }}
+        run: |
+          if [ -z "$ENVIRONMENT_ID" ]; then
+            echo "WhoAmI did not return an environment ID." >&2
+            exit 1
+          fi
