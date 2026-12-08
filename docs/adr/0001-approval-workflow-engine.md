@@ -44,6 +44,8 @@ Power Platform上で、ServiceNowにおける一般的な承認ワークフロ�
 
 ### ソース管理とデプロイ
 
+以下の初期方針を具体化した、現在の開発・配布・設定管理の責任分界と計画停止の方針は[ADR 0004](./0004-source-management-and-cicd.md)を参照する。
+
 - コードはGitHubで管理する。
 - 準備済みのPower Platform開発環境へのソリューションインポートは、GitHub Actionsを利用する想定とする。接続にはOIDCを利用する想定とする。
 - 将来的にテスト・本番環境への展開とCI/CDを対象とする。環境間の移行は、マネージドソリューションとPower Platform側の仕組みを利用する予定とする。

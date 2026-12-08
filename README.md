@@ -6,6 +6,8 @@ Power AutomateとDataverseによる承認ワークフローエンジン。基本
 
 申請側との非同期連携、Dataverseの直接参照と行共有、データ保持の基本方針は[ADR 0003](docs/adr/0003-request-boundary-access-and-retention.md)に記録しています。
 
+VS Codeからの一方向のソース管理、ソリューションによるCI/CD、Copilotと固定処理の分担、計画停止の方針は[ADR 0004](docs/adr/0004-source-management-and-cicd.md)に記録しています。
+
 ## 開発用エージェント
 
 `.github/agents/` にGitHub Copilot向けのカスタムエージェントを定義しています。
