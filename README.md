@@ -2,6 +2,8 @@
 
 Power AutomateとDataverseによる承認ワークフローエンジン。基本方針は[ADR 0001](docs/adr/0001-approval-workflow-engine.md)を参照してください。
 
+標準フローとDataverseで実証した初期シナリオ、成立を支える仕組みと未検証事項は[ADR 0002](docs/adr/0002-standard-flow-engine-feasibility.md)に記録しています。
+
 ## 開発用エージェント
 
 `.github/agents/` にGitHub Copilot向けのカスタムエージェントを定義しています。
