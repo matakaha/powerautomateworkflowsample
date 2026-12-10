@@ -37,11 +37,17 @@ New-Item -ItemType Directory -Force -Path $workflowDirectory | Out-Null
 )
 
 $components = @($manifest.SelectNodes('/ImportExportXml/SolutionManifest/RootComponents/RootComponent'))
-foreach ($table in @('request', 'attemptresult', 'instance', 'history', 'operationresult', 'routebinding', 'routeversion')) {
-    $logicalName = "awe_$table"
-    $component = @($components | Where-Object { $_.GetAttribute('type') -eq '1' -and $_.GetAttribute('schemaName') -eq $logicalName })
-    $entityPath = Join-Path $source "Entities\awe_$table\Entity.xml"
-    if ($component.Count -ne 1 -or -not (Test-Path -LiteralPath $entityPath -PathType Leaf)) {
+$entityRoot = Join-Path $source 'Entities'
+$entityDirectories = @(Get-ChildItem -LiteralPath $entityRoot -Directory)
+foreach ($entityDirectoryName in @('awe_Request', 'awe_AttemptResult', 'awe_Instance', 'awe_History', 'awe_OperationResult', 'awe_RouteBinding', 'awe_RouteVersion')) {
+    $logicalName = $entityDirectoryName.ToLowerInvariant()
+    $component = @($components | Where-Object {
+        $_.GetAttribute('type') -eq '1' -and $_.GetAttribute('schemaName') -ceq $logicalName
+    })
+    $entityDirectory = @($entityDirectories | Where-Object { $_.Name -ceq $entityDirectoryName })
+    $entityPath = if ($entityDirectory.Count -eq 1) { Join-Path $entityDirectory[0].FullName 'Entity.xml' } else { $null }
+    if ($component.Count -ne 1 -or $entityDirectory.Count -ne 1 -or
+        -not (Test-Path -LiteralPath $entityPath -PathType Leaf)) {
         throw "Cannot pack the engine: missing table component or source for $logicalName."
     }
 }

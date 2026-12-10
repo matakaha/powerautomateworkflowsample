@@ -127,7 +127,7 @@ function New-EngineFlowDraft {
         $failureName = "${previous}_UnexpectedFailure"
         $actions[$failureName] = @{
             type = 'If'; runAfter = @{ $previous = @('Failed', 'TimedOut') }
-            expression = "@equals(variables('Outcome')?['code'],'Unprocessed')"
+            expression = "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))"
             actions = @{ "${failureName}_Set" = @{
                 type = 'SetVariable'; runAfter = @{}
                 inputs = @{ name = 'Outcome'; value = @{ category = 920940003; code = 'ProcessingFailure' } }
@@ -149,7 +149,7 @@ function New-EngineFlowDraft {
     $failureName = "${previous}_UnexpectedFailure"
     $actions[$failureName] = @{
         type = 'If'; runAfter = @{ $previous = @('Failed', 'TimedOut') }
-        expression = "@equals(variables('Outcome')?['code'],'Unprocessed')"
+        expression = "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))"
         actions = @{ "${failureName}_Set" = @{
             type = 'SetVariable'; runAfter = @{}
             inputs = @{ name = 'Outcome'; value = @{ category = 920940003; code = 'ProcessingFailure' } }
