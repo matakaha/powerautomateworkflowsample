@@ -1,0 +1,40 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>1</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{3f811354-3f0c-45ac-8631-efb309077cc7}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="awe_name" select="1" icon="1" preview="1">
+        <row name="result" id="awe_instanceid">
+          <cell name="awe_name" width="300" />
+          <cell name="createdon" width="125" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>4</querytype>
+    <fetchxml>
+      <fetch version="1.0" mapping="logical">
+        <entity name="awe_instance">
+          <attribute name="awe_instanceid" />
+          <attribute name="awe_name" />
+          <attribute name="createdon" />
+          <order attribute="awe_name" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+          <filter type="or" isquickfindfields="1">
+            <condition attribute="awe_name" operator="like" value="{0}" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="アクティブなInstance recordsの簡易検索" languagecode="1041" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

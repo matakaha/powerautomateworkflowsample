@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Role id="{fcc7996c-3d46-4a3b-b67b-89ff0ee025f8}" name="Approval Workflow Engine Execution" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <IsCustomizable>1</IsCustomizable>
+  <IsAutoAssigned>0</IsAutoAssigned>
+  <RolePrivileges>
+    <RolePrivilege name="prvAppendToUser" level="Global" />
+    <RolePrivilege name="prvAppendToawe_Instance" level="Basic" />
+    <RolePrivilege name="prvAppendToawe_RouteVersion" level="Global" />
+    <RolePrivilege name="prvAppendawe_AttemptResult" level="Basic" />
+    <RolePrivilege name="prvAppendawe_History" level="Basic" />
+    <RolePrivilege name="prvAppendawe_Instance" level="Basic" />
+    <RolePrivilege name="prvAppendawe_OperationResult" level="Basic" />
+    <RolePrivilege name="prvAssignawe_AttemptResult" level="Basic" />
+    <RolePrivilege name="prvCreateCallbackRegistration" level="Basic" />
+    <RolePrivilege name="prvCreateawe_AttemptResult" level="Local" />
+    <RolePrivilege name="prvCreateawe_History" level="Basic" />
+    <RolePrivilege name="prvCreateawe_Instance" level="Basic" />
+    <RolePrivilege name="prvCreateawe_OperationResult" level="Basic" />
+    <RolePrivilege name="prvReadawe_AttemptResult" level="Global" />
+    <RolePrivilege name="prvReadawe_History" level="Basic" />
+    <RolePrivilege name="prvReadawe_Instance" level="Basic" />
+    <RolePrivilege name="prvReadawe_OperationResult" level="Basic" />
+    <RolePrivilege name="prvReadawe_Request" level="Global" />
+    <RolePrivilege name="prvReadawe_RouteBinding" level="Global" />
+    <RolePrivilege name="prvReadawe_RouteVersion" level="Global" />
+    <RolePrivilege name="prvReadCallbackRegistration" level="Local" />
+    <RolePrivilege name="prvReadUser" level="Global" />
+    <RolePrivilege name="prvShareawe_Instance" level="Basic" />
+    <RolePrivilege name="prvWriteCallbackRegistration" level="Basic" />
+    <RolePrivilege name="prvWriteawe_Instance" level="Basic" />
+  </RolePrivileges>
+</Role>

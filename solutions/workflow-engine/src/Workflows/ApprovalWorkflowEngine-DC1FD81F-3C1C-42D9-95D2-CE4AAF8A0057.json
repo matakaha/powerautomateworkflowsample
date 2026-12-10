@@ -1,0 +1,2596 @@
+{
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "templateName": null,
+    "definition": {
+      "actions": {
+        "Initialize_Engine": {
+          "inputs": {
+            "variables": [
+              {
+                "value": "",
+                "name": "Caller",
+                "type": "string"
+              },
+              {
+                "value": {
+                  "code": "Unprocessed"
+                },
+                "name": "Outcome",
+                "type": "object"
+              },
+              {
+                "value": {},
+                "name": "RequestRow",
+                "type": "object"
+              },
+              {
+                "value": {},
+                "name": "Canonical",
+                "type": "object"
+              },
+              {
+                "value": false,
+                "name": "RequestLoaded",
+                "type": "boolean"
+              },
+              {
+                "value": false,
+                "name": "CanonicalReady",
+                "type": "boolean"
+              },
+              {
+                "value": {},
+                "name": "Rejection",
+                "type": "object"
+              },
+              {
+                "value": {},
+                "name": "SelectedBinding",
+                "type": "object"
+              },
+              {
+                "value": {},
+                "name": "SelectedVersion",
+                "type": "object"
+              },
+              {
+                "value": {},
+                "name": "Snapshot",
+                "type": "object"
+              },
+              {
+                "value": false,
+                "name": "RouteReady",
+                "type": "boolean"
+              },
+              {
+                "value": false,
+                "name": "ApprovalReady",
+                "type": "boolean"
+              }
+            ]
+          },
+          "runAfter": {},
+          "type": "InitializeVariable"
+        },
+        "Process_Request": {
+          "actions": {
+            "Get_Request": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "$select": "awe_operationid,awe_operation,awe_instanceid,awe_commitslotid,awe_expectedrevision,awe_classification,awe_externalreference,_createdby_value,_createdonbehalfby_value,_ownerid_value",
+                  "recordId": "@triggerBody()?['awe_requestid']",
+                  "entityName": "awe_requests"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "GetItem"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Request_ReadFailed": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "RequestReadFailed"
+                }
+              },
+              "runAfter": {
+                "Get_Request": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "Save_RequestRow": {
+              "inputs": {
+                "name": "RequestRow",
+                "value": "@outputs('Get_Request')?['body']"
+              },
+              "runAfter": {
+                "Get_Request": [
+                  "Succeeded"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "Mark_RequestLoaded": {
+              "inputs": {
+                "name": "RequestLoaded",
+                "value": true
+              },
+              "runAfter": {
+                "Save_RequestRow": [
+                  "Succeeded"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "Direct_Request": {
+              "expression": "@and(not(empty(outputs('Get_Request')?['body']?['_createdby_value'])),empty(outputs('Get_Request')?['body']?['_createdonbehalfby_value']),equals(outputs('Get_Request')?['body']?['_ownerid_value'],outputs('Get_Request')?['body']?['_createdby_value']))",
+              "actions": {
+                "Get_Caller": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "$select": "isdisabled,accessmode,applicationid",
+                      "recordId": "@outputs('Get_Request')?['body']?['_createdby_value']",
+                      "entityName": "systemusers"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "GetItem"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Caller_ReadFailed": {
+                  "inputs": {
+                    "name": "Outcome",
+                    "value": {
+                      "category": 920940003,
+                      "code": "CallerReadFailed"
+                    }
+                  },
+                  "runAfter": {
+                    "Get_Caller": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "SetVariable"
+                },
+                "Caller_Eligible": {
+                  "expression": "@and(equals(outputs('Get_Caller')?['body/isdisabled'],false),equals(outputs('Get_Caller')?['body/accessmode'],0),empty(outputs('Get_Caller')?['body/applicationid']))",
+                  "actions": {
+                    "Set_Caller": {
+                      "inputs": {
+                        "name": "Caller",
+                        "value": "@toLower(outputs('Get_Request')?['body']?['_createdby_value'])"
+                      },
+                      "runAfter": {},
+                      "type": "SetVariable"
+                    },
+                    "Valid_Request": {
+                      "expression": "@and(and(equals(length(toLower(coalesce(outputs('Get_Request')?['body']?['awe_operationid'],''))),36),equals(length(replace(toLower(coalesce(outputs('Get_Request')?['body']?['awe_operationid'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(outputs('Get_Request')?['body']?['awe_operationid'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(outputs('Get_Request')?['body']?['awe_operationid'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_operationid'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_operationid'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_operationid'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_operationid'],'')),'                                    '),23,1),'-')),if(equals(outputs('Get_Request')?['body']?['awe_operation'],920940000),and(not(empty(trim(coalesce(outputs('Get_Request')?['body']?['awe_classification'],'')))),not(empty(trim(coalesce(outputs('Get_Request')?['body']?['awe_externalreference'],'')))),empty(outputs('Get_Request')?['body']?['awe_instanceid']),empty(outputs('Get_Request')?['body']?['awe_commitslotid']),equals(outputs('Get_Request')?['body']?['awe_expectedrevision'],null)),if(equals(outputs('Get_Request')?['body']?['awe_operation'],920940001),and(and(equals(length(toLower(coalesce(outputs('Get_Request')?['body']?['awe_instanceid'],''))),36),equals(length(replace(toLower(coalesce(outputs('Get_Request')?['body']?['awe_instanceid'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(outputs('Get_Request')?['body']?['awe_instanceid'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(outputs('Get_Request')?['body']?['awe_instanceid'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_instanceid'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_instanceid'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_instanceid'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_instanceid'],'')),'                                    '),23,1),'-')),and(equals(length(toLower(coalesce(outputs('Get_Request')?['body']?['awe_commitslotid'],''))),36),equals(length(replace(toLower(coalesce(outputs('Get_Request')?['body']?['awe_commitslotid'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(outputs('Get_Request')?['body']?['awe_commitslotid'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(outputs('Get_Request')?['body']?['awe_commitslotid'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_commitslotid'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_commitslotid'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_commitslotid'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(outputs('Get_Request')?['body']?['awe_commitslotid'],'')),'                                    '),23,1),'-')),greaterOrEquals(coalesce(outputs('Get_Request')?['body']?['awe_expectedrevision'],-1),1),empty(trim(coalesce(outputs('Get_Request')?['body']?['awe_classification'],''))),empty(coalesce(outputs('Get_Request')?['body']?['awe_externalreference'],''))),false)))",
+                      "actions": {
+                        "Save_Canonical": {
+                          "inputs": {
+                            "name": "Canonical",
+                            "value": "@outputs('Canonical')"
+                          },
+                          "runAfter": {
+                            "Canonical": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "SetVariable"
+                        },
+                        "Canonical": {
+                          "inputs": {
+                            "commitSlotId": "@if(equals(outputs('Get_Request')?['body']?['awe_operation'],920940001),toLower(outputs('Get_Request')?['body']?['awe_commitslotid']),null)",
+                            "expectedRevision": "@outputs('Get_Request')?['body']?['awe_expectedrevision']",
+                            "operation": "@outputs('Get_Request')?['body']?['awe_operation']",
+                            "operationId": "@toLower(outputs('Get_Request')?['body']?['awe_operationid'])",
+                            "externalReference": "@if(equals(outputs('Get_Request')?['body']?['awe_operation'],920940000),coalesce(outputs('Get_Request')?['body']?['awe_externalreference'],''),null)",
+                            "classification": "@if(equals(outputs('Get_Request')?['body']?['awe_operation'],920940000),toLower(trim(coalesce(outputs('Get_Request')?['body']?['awe_classification'],''))),null)",
+                            "instanceId": "@if(equals(outputs('Get_Request')?['body']?['awe_operation'],920940001),toLower(outputs('Get_Request')?['body']?['awe_instanceid']),null)"
+                          },
+                          "runAfter": {},
+                          "type": "Compose"
+                        },
+                        "Mark_CanonicalReady": {
+                          "inputs": {
+                            "name": "CanonicalReady",
+                            "value": true
+                          },
+                          "runAfter": {
+                            "Save_Canonical": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "SetVariable"
+                        }
+                      },
+                      "runAfter": {
+                        "Set_Caller": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "Invalid_Request": {
+                            "inputs": {
+                              "name": "Outcome",
+                              "value": {
+                                "category": 920940002,
+                                "code": "InvalidRequest"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_Caller": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Ineligible_Caller": {
+                        "inputs": {
+                          "name": "Outcome",
+                          "value": {
+                            "category": 920940002,
+                            "code": "Forbidden"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "SetVariable"
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Mark_RequestLoaded": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "else": {
+                "actions": {
+                  "Invalid_Origin": {
+                    "inputs": {
+                      "name": "Outcome",
+                      "value": {
+                        "category": 920940002,
+                        "code": "Forbidden"
+                      }
+                    },
+                    "runAfter": {},
+                    "type": "SetVariable"
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_Engine": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope"
+        },
+        "Process_Request_UnexpectedFailure": {
+          "expression": "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))",
+          "actions": {
+            "Process_Request_UnexpectedFailure_Set": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "ProcessingFailure"
+                }
+              },
+              "runAfter": {},
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Process_Request": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Lookup_Final": {
+          "expression": "@and(variables('CanonicalReady'),equals(variables('Outcome')?['code'],'Unprocessed'))",
+          "actions": {
+            "Find_ExistingFinal": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "$filter": "@concat('awe_operationresultid eq ',variables('Canonical')?['operationId'])",
+                  "$top": 1,
+                  "entityName": "awe_operationresults"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "ExistingFinal_ReadFailed": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "FinalLookupFailed"
+                }
+              },
+              "runAfter": {
+                "Find_ExistingFinal": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "ExistingFinal_Found": {
+              "expression": "@not(empty(outputs('Find_ExistingFinal')?['body/value']))",
+              "actions": {
+                "ExistingFinal_Owner": {
+                  "expression": "@and(not(empty(variables('Caller'))),equals(toLower(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['_awe_actor_value'],'')),variables('Caller')))",
+                  "actions": {
+                    "ExistingFinal_Identity": {
+                      "expression": "@equals(toLower(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_operationresultid'],'')),variables('Canonical')?['operationId'])",
+                      "actions": {
+                        "ExistingFinal_SameRequest": {
+                          "expression": "@and(equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_operation'],variables('Canonical')?['operation']),equals(toLower(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_requestinstanceid'],'')),coalesce(variables('Canonical')?['instanceId'],'')),equals(toLower(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_requestcommitslotid'],'')),coalesce(variables('Canonical')?['commitSlotId'],'')),equals(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_expectedrevision'],-1),coalesce(variables('Canonical')?['expectedRevision'],-1)),equals(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_classification'],''),coalesce(variables('Canonical')?['classification'],'')),equals(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_externalreference'],''),coalesce(variables('Canonical')?['externalReference'],'')))",
+                          "actions": {
+                            "ExistingFinal_Integrity": {
+                              "expression": "@and(contains(createArray(920940000,920940001),first(outputs('Find_ExistingFinal')?['body/value'])?['awe_category']),not(empty(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_code'])),if(equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_category'],920940000),and(equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_code'],'Applied'),not(empty(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_resultinstanceid'])),not(empty(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_resultcommitslotid'])),if(equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_operation'],920940000),and(equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_status'],920940000),equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_revision'],1)),and(equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_status'],920940001),equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_revision'],add(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_expectedrevision'],-2),1)),equals(toLower(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_resultinstanceid'],'')),toLower(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_requestinstanceid'],''))),equals(toLower(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_resultcommitslotid'],'')),toLower(coalesce(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_requestcommitslotid'],'')))))),not(equals(first(outputs('Find_ExistingFinal')?['body/value'])?['awe_code'],'Applied'))))",
+                              "actions": {
+                                "ExistingFinal_Replay": {
+                                  "inputs": {
+                                    "name": "Outcome",
+                                    "value": {
+                                      "commitSlotId": "@first(outputs('Find_ExistingFinal')?['body/value'])?['awe_resultcommitslotid']",
+                                      "category": "@first(outputs('Find_ExistingFinal')?['body/value'])?['awe_category']",
+                                      "revision": "@first(outputs('Find_ExistingFinal')?['body/value'])?['awe_revision']",
+                                      "code": "@first(outputs('Find_ExistingFinal')?['body/value'])?['awe_code']",
+                                      "status": "@first(outputs('Find_ExistingFinal')?['body/value'])?['awe_status']",
+                                      "instanceId": "@first(outputs('Find_ExistingFinal')?['body/value'])?['awe_resultinstanceid']"
+                                    }
+                                  },
+                                  "runAfter": {},
+                                  "type": "SetVariable"
+                                }
+                              },
+                              "runAfter": {},
+                              "type": "If",
+                              "else": {
+                                "actions": {
+                                  "ExistingFinal_Corrupt": {
+                                    "inputs": {
+                                      "name": "Outcome",
+                                      "value": {
+                                        "category": 920940003,
+                                        "code": "StoredResultIntegrityFailure"
+                                      }
+                                    },
+                                    "runAfter": {},
+                                    "type": "SetVariable"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {},
+                          "type": "If",
+                          "else": {
+                            "actions": {
+                              "ExistingFinal_Mismatch": {
+                                "inputs": {
+                                  "name": "Outcome",
+                                  "value": {
+                                    "category": 920940002,
+                                    "code": "OperationContentMismatch"
+                                  }
+                                },
+                                "runAfter": {},
+                                "type": "SetVariable"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "ExistingFinal_IdentityError": {
+                            "inputs": {
+                              "name": "Outcome",
+                              "value": {
+                                "category": 920940003,
+                                "code": "StoredResultIdentityFailure"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {},
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "ExistingFinal_Forbidden": {
+                        "inputs": {
+                          "name": "Outcome",
+                          "value": {
+                            "category": 920940002,
+                            "code": "Forbidden"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "SetVariable"
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Find_ExistingFinal": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "else": {
+                "actions": {}
+              }
+            }
+          },
+          "runAfter": {
+            "Process_Request_UnexpectedFailure": [
+              "Succeeded",
+              "Skipped"
+            ],
+            "Process_Request": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Lookup_Final_UnexpectedFailure": {
+          "expression": "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))",
+          "actions": {
+            "Lookup_Final_UnexpectedFailure_Set": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "ProcessingFailure"
+                }
+              },
+              "runAfter": {},
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Lookup_Final": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Select_Route": {
+          "expression": "@and(variables('CanonicalReady'),equals(variables('Outcome')?['code'],'Unprocessed'),equals(variables('Canonical')?['operation'],920940000))",
+          "actions": {
+            "Read_RouteBindings": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "$select": "awe_classification,_awe_routeversion_value",
+                  "$filter": "statecode eq 0",
+                  "entityName": "awe_routebindings"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Binding_ReadFailed": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "RouteBindingLookupFailed"
+                }
+              },
+              "runAfter": {
+                "Read_RouteBindings": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "Binding_Selection": {
+              "expression": "@empty(outputs('Read_RouteBindings')?['body']?['@odata.nextLink'])",
+              "actions": {
+                "Match_Bindings": {
+                  "inputs": {
+                    "where": "@equals(toLower(trim(coalesce(item()?['awe_classification'],''))),variables('Canonical')?['classification'])",
+                    "from": "@outputs('Read_RouteBindings')?['body/value']"
+                  },
+                  "runAfter": {},
+                  "type": "Query"
+                },
+                "Match_BindingsFailed": {
+                  "inputs": {
+                    "name": "Outcome",
+                    "value": {
+                      "category": 920940003,
+                      "code": "RouteBindingMatchFailed"
+                    }
+                  },
+                  "runAfter": {
+                    "Match_Bindings": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "SetVariable"
+                },
+                "Unique_Binding": {
+                  "expression": "@equals(length(body('Match_Bindings')),1)",
+                  "actions": {
+                    "Save_Binding": {
+                      "inputs": {
+                        "name": "SelectedBinding",
+                        "value": {
+                          "versionId": "@toLower(coalesce(first(body('Match_Bindings'))?['_awe_routeversion_value'],''))"
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "SetVariable"
+                    }
+                  },
+                  "runAfter": {
+                    "Match_Bindings": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Binding_Absent": {
+                        "expression": "@empty(body('Match_Bindings'))",
+                        "actions": {
+                          "Reject_NoRoute": {
+                            "inputs": {
+                              "name": "Rejection",
+                              "value": {
+                                "code": "NoRoute"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "If",
+                        "else": {
+                          "actions": {
+                            "Reject_AmbiguousRoute": {
+                              "inputs": {
+                                "name": "Rejection",
+                                "value": {
+                                  "code": "AmbiguousRoute"
+                                }
+                              },
+                              "runAfter": {},
+                              "type": "SetVariable"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Read_RouteBindings": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "else": {
+                "actions": {
+                  "Binding_PageRequired": {
+                    "inputs": {
+                      "name": "Outcome",
+                      "value": {
+                        "category": 920940003,
+                        "code": "RouteBindingPaginationRequired"
+                      }
+                    },
+                    "runAfter": {},
+                    "type": "SetVariable"
+                  }
+                }
+              }
+            },
+            "Resolve_RouteVersion": {
+              "expression": "@and(not(empty(variables('SelectedBinding'))),empty(variables('Rejection')),equals(variables('Outcome')?['code'],'Unprocessed'))",
+              "actions": {
+                "Binding_HasVersion": {
+                  "expression": "@and(equals(length(toLower(coalesce(variables('SelectedBinding')?['versionId'],''))),36),equals(length(replace(toLower(coalesce(variables('SelectedBinding')?['versionId'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(variables('SelectedBinding')?['versionId'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(variables('SelectedBinding')?['versionId'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(variables('SelectedBinding')?['versionId'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(variables('SelectedBinding')?['versionId'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(variables('SelectedBinding')?['versionId'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(variables('SelectedBinding')?['versionId'],'')),'                                    '),23,1),'-'))",
+                  "actions": {
+                    "Read_RouteVersion": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "parameters": {
+                          "$select": "awe_routeversionid,awe_routekey,awe_versionnumber,_awe_approver_value,statecode",
+                          "$filter": "@concat('awe_routeversionid eq ',variables('SelectedBinding')?['versionId'])",
+                          "$top": 1,
+                          "entityName": "awe_routeversions"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "operationId": "ListRecords"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Version_ReadFailed": {
+                      "inputs": {
+                        "name": "Outcome",
+                        "value": {
+                          "category": 920940003,
+                          "code": "RouteVersionLookupFailed"
+                        }
+                      },
+                      "runAfter": {
+                        "Read_RouteVersion": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      },
+                      "type": "SetVariable"
+                    },
+                    "Version_Found": {
+                      "expression": "@not(empty(outputs('Read_RouteVersion')?['body/value']))",
+                      "actions": {
+                        "Version_Valid": {
+                          "expression": "@and(equals(first(outputs('Read_RouteVersion')?['body/value'])?['statecode'],0),not(empty(trim(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['awe_routekey'],'')))),greaterOrEquals(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['awe_versionnumber'],0),1),and(equals(length(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],''))),36),equals(length(replace(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],'')),'                                    '),23,1),'-')),not(equals(toLower(coalesce(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'],'')),variables('Caller'))))",
+                          "actions": {
+                            "Save_Version": {
+                              "inputs": {
+                                "name": "SelectedVersion",
+                                "value": {
+                                  "id": "@toLower(first(outputs('Read_RouteVersion')?['body/value'])?['awe_routeversionid'])",
+                                  "approverId": "@toLower(first(outputs('Read_RouteVersion')?['body/value'])?['_awe_approver_value'])"
+                                }
+                              },
+                              "runAfter": {},
+                              "type": "SetVariable"
+                            }
+                          },
+                          "runAfter": {},
+                          "type": "If",
+                          "else": {
+                            "actions": {
+                              "Reject_InvalidVersion": {
+                                "inputs": {
+                                  "name": "Rejection",
+                                  "value": {
+                                    "code": "InvalidRoute"
+                                  }
+                                },
+                                "runAfter": {},
+                                "type": "SetVariable"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Read_RouteVersion": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "Reject_MissingVersion": {
+                            "inputs": {
+                              "name": "Rejection",
+                              "value": {
+                                "code": "InvalidRoute"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {},
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Reject_BadVersionId": {
+                        "inputs": {
+                          "name": "Rejection",
+                          "value": {
+                            "code": "InvalidRoute"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "SetVariable"
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Binding_Selection": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "If",
+              "else": {
+                "actions": {}
+              }
+            },
+            "Resolve_RouteApprover": {
+              "expression": "@and(not(empty(variables('SelectedVersion'))),empty(variables('Rejection')),equals(variables('Outcome')?['code'],'Unprocessed'))",
+              "actions": {
+                "Read_RouteApprover": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "$select": "systemuserid,isdisabled,accessmode,applicationid",
+                      "$filter": "@concat('systemuserid eq ',variables('SelectedVersion')?['approverId'])",
+                      "$top": 1,
+                      "entityName": "systemusers"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Approver_ReadFailed": {
+                  "inputs": {
+                    "name": "Outcome",
+                    "value": {
+                      "category": 920940003,
+                      "code": "RouteApproverLookupFailed"
+                    }
+                  },
+                  "runAfter": {
+                    "Read_RouteApprover": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "SetVariable"
+                },
+                "Approver_Found": {
+                  "expression": "@not(empty(outputs('Read_RouteApprover')?['body/value']))",
+                  "actions": {
+                    "Approver_Eligible": {
+                      "expression": "@and(equals(first(outputs('Read_RouteApprover')?['body/value'])?['isdisabled'],false),equals(first(outputs('Read_RouteApprover')?['body/value'])?['accessmode'],0),empty(first(outputs('Read_RouteApprover')?['body/value'])?['applicationid']))",
+                      "actions": {
+                        "Mark_RouteReady": {
+                          "inputs": {
+                            "name": "RouteReady",
+                            "value": true
+                          },
+                          "runAfter": {},
+                          "type": "SetVariable"
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "Reject_IneligibleApprover": {
+                            "inputs": {
+                              "name": "Rejection",
+                              "value": {
+                                "code": "InvalidRoute"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Read_RouteApprover": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Reject_MissingApprover": {
+                        "inputs": {
+                          "name": "Rejection",
+                          "value": {
+                            "code": "InvalidRoute"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "SetVariable"
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Resolve_RouteVersion": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "If",
+              "else": {
+                "actions": {}
+              }
+            }
+          },
+          "runAfter": {
+            "Lookup_Final": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ],
+            "Lookup_Final_UnexpectedFailure": [
+              "Succeeded",
+              "Skipped"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Select_Route_UnexpectedFailure": {
+          "expression": "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))",
+          "actions": {
+            "Select_Route_UnexpectedFailure_Set": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "ProcessingFailure"
+                }
+              },
+              "runAfter": {},
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Select_Route": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Check_Approval": {
+          "expression": "@and(variables('CanonicalReady'),equals(variables('Outcome')?['code'],'Unprocessed'),equals(variables('Canonical')?['operation'],920940001))",
+          "actions": {
+            "Read_ApprovalInstance": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "$select": "awe_instanceid,_awe_applicant_value,_awe_approver_value,_awe_routeversion_value,awe_status,awe_revision,awe_commitslotid",
+                  "$filter": "@concat('awe_instanceid eq ',variables('Canonical')?['instanceId'])",
+                  "$top": 1,
+                  "entityName": "awe_instances"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Instance_ReadFailed": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "InstanceLookupFailed"
+                }
+              },
+              "runAfter": {
+                "Read_ApprovalInstance": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "Instance_Found": {
+              "expression": "@not(empty(outputs('Read_ApprovalInstance')?['body/value']))",
+              "actions": {
+                "Approval_Authorized": {
+                  "expression": "@and(equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')),variables('Caller')),not(equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),variables('Caller'))))",
+                  "actions": {
+                    "Approval_StateValid": {
+                      "expression": "@and(and(equals(length(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],''))),36),equals(length(replace(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),'                                    '),23,1),'-')),and(equals(length(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],''))),36),equals(length(replace(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')),'                                    '),23,1),'-')),and(equals(length(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],''))),36),equals(length(replace(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],'')),'                                    '),23,1),'-')),and(equals(length(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],''))),36),equals(length(replace(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],'')),'                                    '),23,1),'-')),not(equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_applicant_value'],'')),toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_approver_value'],'')))),equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_instanceid'],'')),variables('Canonical')?['instanceId']),contains(createArray(920940000,920940001),first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_status']),greaterOrEquals(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_revision'],-1),1),less(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_revision'],2147483647),2147483647))",
+                      "actions": {
+                        "Approval_Current": {
+                          "expression": "@and(equals(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_status'],920940000),equals(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_revision'],variables('Canonical')?['expectedRevision']),equals(toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],'')),variables('Canonical')?['commitSlotId']))",
+                          "actions": {
+                            "Save_ApprovalSnapshot": {
+                              "inputs": {
+                                "name": "Snapshot",
+                                "value": {
+                                  "revision": "@first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_revision']",
+                                  "routeVersionId": "@toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['_awe_routeversion_value'],''))"
+                                }
+                              },
+                              "runAfter": {},
+                              "type": "SetVariable"
+                            },
+                            "Mark_ApprovalReady": {
+                              "inputs": {
+                                "name": "ApprovalReady",
+                                "value": true
+                              },
+                              "runAfter": {
+                                "Save_ApprovalSnapshot": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "type": "SetVariable"
+                            }
+                          },
+                          "runAfter": {},
+                          "type": "If",
+                          "else": {
+                            "actions": {
+                              "Reject_StateConflict": {
+                                "inputs": {
+                                  "name": "Rejection",
+                                  "value": {
+                                    "revision": "@first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_revision']",
+                                    "commitSlotId": "@toLower(coalesce(first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_commitslotid'],''))",
+                                    "code": "StateConflict",
+                                    "status": "@first(outputs('Read_ApprovalInstance')?['body/value'])?['awe_status']",
+                                    "instanceId": "@variables('Canonical')?['instanceId']"
+                                  }
+                                },
+                                "runAfter": {},
+                                "type": "SetVariable"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "Invalid_ApprovalState": {
+                            "inputs": {
+                              "name": "Outcome",
+                              "value": {
+                                "category": 920940003,
+                                "code": "InvalidProtectedState"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {},
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Forbidden_Approval": {
+                        "inputs": {
+                          "name": "Outcome",
+                          "value": {
+                            "category": 920940002,
+                            "code": "Forbidden"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "SetVariable"
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Read_ApprovalInstance": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "else": {
+                "actions": {
+                  "Missing_ApprovalInstance": {
+                    "inputs": {
+                      "name": "Outcome",
+                      "value": {
+                        "category": 920940002,
+                        "code": "Forbidden"
+                      }
+                    },
+                    "runAfter": {},
+                    "type": "SetVariable"
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Select_Route_UnexpectedFailure": [
+              "Succeeded",
+              "Skipped"
+            ],
+            "Select_Route": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Check_Approval_UnexpectedFailure": {
+          "expression": "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))",
+          "actions": {
+            "Check_Approval_UnexpectedFailure_Set": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "ProcessingFailure"
+                }
+              },
+              "runAfter": {},
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Check_Approval": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Commit_Start": {
+          "expression": "@and(variables('CanonicalReady'),equals(variables('Outcome')?['code'],'Unprocessed'),variables('RouteReady'),empty(variables('Rejection')))",
+          "actions": {
+            "Start_Ids": {
+              "inputs": {
+                "commitSlotId": "@guid()",
+                "instanceId": "@guid()"
+              },
+              "runAfter": {},
+              "type": "Compose"
+            },
+            "Start_Commit": {
+              "actions": {
+                "Start_WriteInstance": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "item/awe_name": "Approval workflow",
+                      "item/awe_status": 920940000,
+                      "item/awe_revision": 1,
+                      "item/awe_externalreference": "@variables('Canonical')?['externalReference']",
+                      "item/awe_classification": "@variables('Canonical')?['classification']",
+                      "item/awe_Applicant@odata.bind": "@concat('/systemusers(',variables('Caller'),')')",
+                      "item/awe_RouteVersion@odata.bind": "@concat('/awe_routeversions(',variables('SelectedVersion')?['id'],')')",
+                      "item/awe_Approver@odata.bind": "@concat('/systemusers(',variables('SelectedVersion')?['approverId'],')')",
+                      "item/awe_commitslotid": "@outputs('Start_Ids')?['commitSlotId']",
+                      "entityName": "awe_instances",
+                      "item/awe_instanceid": "@outputs('Start_Ids')?['instanceId']"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Start_CreateHistory": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "item/awe_historyid": "@outputs('Start_Ids')?['instanceId']",
+                      "item/awe_status": 920940000,
+                      "item/awe_Actor@odata.bind": "@concat('/systemusers(',variables('Caller'),')')",
+                      "item/awe_Instance@odata.bind": "@concat('/awe_instances(',outputs('Start_Ids')?['instanceId'],')')",
+                      "item/awe_revision": 1,
+                      "item/awe_decision": 920940000,
+                      "item/awe_RouteVersion@odata.bind": "@concat('/awe_routeversions(',variables('SelectedVersion')?['id'],')')",
+                      "entityName": "awe_histories",
+                      "item/awe_name": "Workflow start"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Start_CreateFinal": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "item/awe_requestcommitslotid": null,
+                      "item/awe_revision": 1,
+                      "item/awe_resultinstanceid": "@outputs('Start_Ids')?['instanceId']",
+                      "item/awe_Actor@odata.bind": "@concat('/systemusers(',variables('Caller'),')')",
+                      "item/awe_category": 920940000,
+                      "item/awe_resultcommitslotid": "@outputs('Start_Ids')?['commitSlotId']",
+                      "item/awe_externalreference": "@variables('Canonical')?['externalReference']",
+                      "item/awe_status": 920940000,
+                      "entityName": "awe_operationresults",
+                      "item/awe_classification": "@variables('Canonical')?['classification']",
+                      "item/awe_requestinstanceid": null,
+                      "item/awe_operationresultid": "@variables('Canonical')?['operationId']",
+                      "item/awe_name": "Workflow operation result",
+                      "item/awe_expectedrevision": null,
+                      "item/awe_code": "Applied",
+                      "item/awe_operation": 920940000
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "runAfter": {
+                "Start_Ids": [
+                  "Succeeded"
+                ]
+              },
+              "kind": "ODataOpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "ExecuteChangeset"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "type": "Changeset"
+            },
+            "Start_Applied": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "commitSlotId": "@outputs('Start_Ids')?['commitSlotId']",
+                  "category": 920940000,
+                  "revision": 1,
+                  "code": "Applied",
+                  "status": 920940000,
+                  "instanceId": "@outputs('Start_Ids')?['instanceId']"
+                }
+              },
+              "runAfter": {
+                "Start_Commit": [
+                  "Succeeded"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "Start_Recover": {
+              "actions": {
+                "Start_Recovery_FindFinal": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "$filter": "@concat('awe_operationresultid eq ',variables('Canonical')?['operationId'])",
+                      "$top": 1,
+                      "entityName": "awe_operationresults"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Start_Recovery_FinalReadFailed": {
+                  "inputs": {
+                    "name": "Outcome",
+                    "value": {
+                      "category": 920940003,
+                      "code": "CommitResultLookupFailed"
+                    }
+                  },
+                  "runAfter": {
+                    "Start_Recovery_FindFinal": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "SetVariable"
+                },
+                "Start_Recovery_FinalFound": {
+                  "expression": "@not(empty(outputs('Start_Recovery_FindFinal')?['body/value']))",
+                  "actions": {
+                    "Start_Recovery_Replay_Owner": {
+                      "expression": "@and(not(empty(variables('Caller'))),equals(toLower(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['_awe_actor_value'],'')),variables('Caller')))",
+                      "actions": {
+                        "Start_Recovery_Replay_Identity": {
+                          "expression": "@equals(toLower(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_operationresultid'],'')),variables('Canonical')?['operationId'])",
+                          "actions": {
+                            "Start_Recovery_Replay_SameRequest": {
+                              "expression": "@and(equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_operation'],variables('Canonical')?['operation']),equals(toLower(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_requestinstanceid'],'')),coalesce(variables('Canonical')?['instanceId'],'')),equals(toLower(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_requestcommitslotid'],'')),coalesce(variables('Canonical')?['commitSlotId'],'')),equals(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_expectedrevision'],-1),coalesce(variables('Canonical')?['expectedRevision'],-1)),equals(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_classification'],''),coalesce(variables('Canonical')?['classification'],'')),equals(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_externalreference'],''),coalesce(variables('Canonical')?['externalReference'],'')))",
+                              "actions": {
+                                "Start_Recovery_Replay_Integrity": {
+                                  "expression": "@and(contains(createArray(920940000,920940001),first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_category']),not(empty(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_code'])),if(equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_category'],920940000),and(equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_code'],'Applied'),not(empty(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_resultinstanceid'])),not(empty(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_resultcommitslotid'])),if(equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_operation'],920940000),and(equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_status'],920940000),equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_revision'],1)),and(equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_status'],920940001),equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_revision'],add(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_expectedrevision'],-2),1)),equals(toLower(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_resultinstanceid'],'')),toLower(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_requestinstanceid'],''))),equals(toLower(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_resultcommitslotid'],'')),toLower(coalesce(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_requestcommitslotid'],'')))))),not(equals(first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_code'],'Applied'))))",
+                                  "actions": {
+                                    "Start_Recovery_Replay_Replay": {
+                                      "inputs": {
+                                        "name": "Outcome",
+                                        "value": {
+                                          "commitSlotId": "@first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_resultcommitslotid']",
+                                          "category": "@first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_category']",
+                                          "revision": "@first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_revision']",
+                                          "code": "@first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_code']",
+                                          "status": "@first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_status']",
+                                          "instanceId": "@first(outputs('Start_Recovery_FindFinal')?['body/value'])?['awe_resultinstanceid']"
+                                        }
+                                      },
+                                      "runAfter": {},
+                                      "type": "SetVariable"
+                                    }
+                                  },
+                                  "runAfter": {},
+                                  "type": "If",
+                                  "else": {
+                                    "actions": {
+                                      "Start_Recovery_Replay_Corrupt": {
+                                        "inputs": {
+                                          "name": "Outcome",
+                                          "value": {
+                                            "category": 920940003,
+                                            "code": "StoredResultIntegrityFailure"
+                                          }
+                                        },
+                                        "runAfter": {},
+                                        "type": "SetVariable"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "runAfter": {},
+                              "type": "If",
+                              "else": {
+                                "actions": {
+                                  "Start_Recovery_Replay_Mismatch": {
+                                    "inputs": {
+                                      "name": "Outcome",
+                                      "value": {
+                                        "category": 920940002,
+                                        "code": "OperationContentMismatch"
+                                      }
+                                    },
+                                    "runAfter": {},
+                                    "type": "SetVariable"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {},
+                          "type": "If",
+                          "else": {
+                            "actions": {
+                              "Start_Recovery_Replay_IdentityError": {
+                                "inputs": {
+                                  "name": "Outcome",
+                                  "value": {
+                                    "category": 920940003,
+                                    "code": "StoredResultIdentityFailure"
+                                  }
+                                },
+                                "runAfter": {},
+                                "type": "SetVariable"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "Start_Recovery_Replay_Forbidden": {
+                            "inputs": {
+                              "name": "Outcome",
+                              "value": {
+                                "category": 920940002,
+                                "code": "Forbidden"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Start_Recovery_FindFinal": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Start_Recovery_NoFinal": {
+                        "inputs": {
+                          "name": "Outcome",
+                          "value": {
+                            "category": 920940003,
+                            "code": "StartCommitUnconfirmed"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "SetVariable"
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Start_Commit": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "Scope"
+            }
+          },
+          "runAfter": {
+            "Check_Approval": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ],
+            "Check_Approval_UnexpectedFailure": [
+              "Succeeded",
+              "Skipped"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Commit_Start_UnexpectedFailure": {
+          "expression": "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))",
+          "actions": {
+            "Commit_Start_UnexpectedFailure_Set": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "ProcessingFailure"
+                }
+              },
+              "runAfter": {},
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Commit_Start": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Commit_Approval": {
+          "expression": "@and(variables('CanonicalReady'),equals(variables('Outcome')?['code'],'Unprocessed'),variables('ApprovalReady'),empty(variables('Rejection')))",
+          "actions": {
+            "Approve_Commit": {
+              "actions": {
+                "Approve_WriteInstance": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "item/awe_status": 920940001,
+                      "recordId": "@variables('Canonical')?['instanceId']",
+                      "item/awe_revision": "@add(variables('Snapshot')?['revision'],1)",
+                      "entityName": "awe_instances",
+                      "item/awe_commitslotid": "@variables('Canonical')?['commitSlotId']"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "UpdateOnlyRecord"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Approve_CreateHistory": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "item/awe_historyid": "@variables('Canonical')?['commitSlotId']",
+                      "item/awe_status": 920940001,
+                      "item/awe_Actor@odata.bind": "@concat('/systemusers(',variables('Caller'),')')",
+                      "item/awe_Instance@odata.bind": "@concat('/awe_instances(',variables('Canonical')?['instanceId'],')')",
+                      "item/awe_revision": "@add(variables('Snapshot')?['revision'],1)",
+                      "item/awe_decision": 920940001,
+                      "item/awe_RouteVersion@odata.bind": "@concat('/awe_routeversions(',variables('Snapshot')?['routeVersionId'],')')",
+                      "entityName": "awe_histories",
+                      "item/awe_name": "Approval"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Approve_CreateFinal": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "item/awe_requestcommitslotid": "@variables('Canonical')?['commitSlotId']",
+                      "item/awe_revision": "@add(variables('Snapshot')?['revision'],1)",
+                      "item/awe_resultinstanceid": "@variables('Canonical')?['instanceId']",
+                      "item/awe_Actor@odata.bind": "@concat('/systemusers(',variables('Caller'),')')",
+                      "item/awe_category": 920940000,
+                      "item/awe_resultcommitslotid": "@variables('Canonical')?['commitSlotId']",
+                      "item/awe_externalreference": null,
+                      "item/awe_status": 920940001,
+                      "entityName": "awe_operationresults",
+                      "item/awe_classification": null,
+                      "item/awe_requestinstanceid": "@variables('Canonical')?['instanceId']",
+                      "item/awe_operationresultid": "@variables('Canonical')?['operationId']",
+                      "item/awe_name": "Workflow operation result",
+                      "item/awe_expectedrevision": "@variables('Canonical')?['expectedRevision']",
+                      "item/awe_code": "Applied",
+                      "item/awe_operation": 920940001
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "ExecuteChangeset"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {},
+              "type": "Changeset",
+              "kind": "ODataOpenApiConnection"
+            },
+            "Approve_Applied": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "commitSlotId": "@variables('Canonical')?['commitSlotId']",
+                  "category": 920940000,
+                  "revision": "@add(variables('Snapshot')?['revision'],1)",
+                  "code": "Applied",
+                  "status": 920940001,
+                  "instanceId": "@variables('Canonical')?['instanceId']"
+                }
+              },
+              "runAfter": {
+                "Approve_Commit": [
+                  "Succeeded"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "Approve_Recover": {
+              "actions": {
+                "Approve_Recovery_FindFinal": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "$filter": "@concat('awe_operationresultid eq ',variables('Canonical')?['operationId'])",
+                      "$top": 1,
+                      "entityName": "awe_operationresults"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Approve_Recovery_FinalReadFailed": {
+                  "inputs": {
+                    "name": "Outcome",
+                    "value": {
+                      "category": 920940003,
+                      "code": "CommitResultLookupFailed"
+                    }
+                  },
+                  "runAfter": {
+                    "Approve_Recovery_FindFinal": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "SetVariable"
+                },
+                "Approve_Recovery_FinalFound": {
+                  "expression": "@not(empty(outputs('Approve_Recovery_FindFinal')?['body/value']))",
+                  "actions": {
+                    "Approve_Recovery_Replay_Owner": {
+                      "expression": "@and(not(empty(variables('Caller'))),equals(toLower(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['_awe_actor_value'],'')),variables('Caller')))",
+                      "actions": {
+                        "Approve_Recovery_Replay_Identity": {
+                          "expression": "@equals(toLower(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_operationresultid'],'')),variables('Canonical')?['operationId'])",
+                          "actions": {
+                            "Approve_Recovery_Replay_SameRequest": {
+                              "expression": "@and(equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_operation'],variables('Canonical')?['operation']),equals(toLower(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_requestinstanceid'],'')),coalesce(variables('Canonical')?['instanceId'],'')),equals(toLower(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_requestcommitslotid'],'')),coalesce(variables('Canonical')?['commitSlotId'],'')),equals(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_expectedrevision'],-1),coalesce(variables('Canonical')?['expectedRevision'],-1)),equals(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_classification'],''),coalesce(variables('Canonical')?['classification'],'')),equals(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_externalreference'],''),coalesce(variables('Canonical')?['externalReference'],'')))",
+                              "actions": {
+                                "Approve_Recovery_Replay_Integrity": {
+                                  "expression": "@and(contains(createArray(920940000,920940001),first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_category']),not(empty(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_code'])),if(equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_category'],920940000),and(equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_code'],'Applied'),not(empty(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_resultinstanceid'])),not(empty(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_resultcommitslotid'])),if(equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_operation'],920940000),and(equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_status'],920940000),equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_revision'],1)),and(equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_status'],920940001),equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_revision'],add(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_expectedrevision'],-2),1)),equals(toLower(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_resultinstanceid'],'')),toLower(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_requestinstanceid'],''))),equals(toLower(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_resultcommitslotid'],'')),toLower(coalesce(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_requestcommitslotid'],'')))))),not(equals(first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_code'],'Applied'))))",
+                                  "actions": {
+                                    "Approve_Recovery_Replay_Replay": {
+                                      "inputs": {
+                                        "name": "Outcome",
+                                        "value": {
+                                          "commitSlotId": "@first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_resultcommitslotid']",
+                                          "category": "@first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_category']",
+                                          "revision": "@first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_revision']",
+                                          "code": "@first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_code']",
+                                          "status": "@first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_status']",
+                                          "instanceId": "@first(outputs('Approve_Recovery_FindFinal')?['body/value'])?['awe_resultinstanceid']"
+                                        }
+                                      },
+                                      "runAfter": {},
+                                      "type": "SetVariable"
+                                    }
+                                  },
+                                  "runAfter": {},
+                                  "type": "If",
+                                  "else": {
+                                    "actions": {
+                                      "Approve_Recovery_Replay_Corrupt": {
+                                        "inputs": {
+                                          "name": "Outcome",
+                                          "value": {
+                                            "category": 920940003,
+                                            "code": "StoredResultIntegrityFailure"
+                                          }
+                                        },
+                                        "runAfter": {},
+                                        "type": "SetVariable"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "runAfter": {},
+                              "type": "If",
+                              "else": {
+                                "actions": {
+                                  "Approve_Recovery_Replay_Mismatch": {
+                                    "inputs": {
+                                      "name": "Outcome",
+                                      "value": {
+                                        "category": 920940002,
+                                        "code": "OperationContentMismatch"
+                                      }
+                                    },
+                                    "runAfter": {},
+                                    "type": "SetVariable"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {},
+                          "type": "If",
+                          "else": {
+                            "actions": {
+                              "Approve_Recovery_Replay_IdentityError": {
+                                "inputs": {
+                                  "name": "Outcome",
+                                  "value": {
+                                    "category": 920940003,
+                                    "code": "StoredResultIdentityFailure"
+                                  }
+                                },
+                                "runAfter": {},
+                                "type": "SetVariable"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "Approve_Recovery_Replay_Forbidden": {
+                            "inputs": {
+                              "name": "Outcome",
+                              "value": {
+                                "category": 920940002,
+                                "code": "Forbidden"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Approve_Recovery_FindFinal": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Approve_Recovery_FindGuard": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "parameters": {
+                            "$select": "awe_historyid,_awe_instance_value,awe_decision,awe_revision",
+                            "$filter": "@concat('awe_historyid eq ',variables('Canonical')?['commitSlotId'])",
+                            "$top": 1,
+                            "entityName": "awe_histories"
+                          },
+                          "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                            "operationId": "ListRecords"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {}
+                      },
+                      "Approve_Recovery_GuardReadFailed": {
+                        "inputs": {
+                          "name": "Outcome",
+                          "value": {
+                            "category": 920940003,
+                            "code": "CommitGuardLookupFailed"
+                          }
+                        },
+                        "runAfter": {
+                          "Approve_Recovery_FindGuard": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        },
+                        "type": "SetVariable"
+                      },
+                      "Approve_Recovery_GuardFound": {
+                        "expression": "@not(empty(outputs('Approve_Recovery_FindGuard')?['body/value']))",
+                        "actions": {
+                          "Approve_Recovery_GuardTarget": {
+                            "expression": "@and(equals(toLower(coalesce(first(outputs('Approve_Recovery_FindGuard')?['body/value'])?['_awe_instance_value'],'')),variables('Canonical')?['instanceId']),equals(first(outputs('Approve_Recovery_FindGuard')?['body/value'])?['awe_decision'],920940001),equals(first(outputs('Approve_Recovery_FindGuard')?['body/value'])?['awe_revision'],add(variables('Canonical')?['expectedRevision'],1)))",
+                            "actions": {
+                              "Approve_Recovery_Conflict": {
+                                "inputs": {
+                                  "name": "Rejection",
+                                  "value": {
+                                    "instanceId": "@variables('Canonical')?['instanceId']",
+                                    "code": "StateConflict"
+                                  }
+                                },
+                                "runAfter": {},
+                                "type": "SetVariable"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "If",
+                            "else": {
+                              "actions": {
+                                "Approve_Recovery_WrongGuard": {
+                                  "inputs": {
+                                    "name": "Outcome",
+                                    "value": {
+                                      "category": 920940003,
+                                      "code": "CommitGuardIdentityMismatch"
+                                    }
+                                  },
+                                  "runAfter": {},
+                                  "type": "SetVariable"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Approve_Recovery_FindGuard": [
+                            "Succeeded"
+                          ]
+                        },
+                        "type": "If",
+                        "else": {
+                          "actions": {
+                            "Approve_Recovery_NoGuard": {
+                              "inputs": {
+                                "name": "Outcome",
+                                "value": {
+                                  "category": 920940003,
+                                  "code": "ApprovalCommitUnconfirmed"
+                                }
+                              },
+                              "runAfter": {},
+                              "type": "SetVariable"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Approve_Commit": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "Scope"
+            }
+          },
+          "runAfter": {
+            "Commit_Start_UnexpectedFailure": [
+              "Succeeded",
+              "Skipped"
+            ],
+            "Commit_Start": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Commit_Approval_UnexpectedFailure": {
+          "expression": "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))",
+          "actions": {
+            "Commit_Approval_UnexpectedFailure_Set": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "ProcessingFailure"
+                }
+              },
+              "runAfter": {},
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Commit_Approval": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Persist_Rejection": {
+          "expression": "@and(variables('CanonicalReady'),equals(variables('Outcome')?['code'],'Unprocessed'),not(empty(variables('Rejection'))))",
+          "actions": {
+            "BusinessRejection_CreateFinal": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "item/awe_requestcommitslotid": "@variables('Canonical')?['commitSlotId']",
+                  "item/awe_revision": "@variables('Rejection')?['revision']",
+                  "item/awe_resultinstanceid": "@variables('Rejection')?['instanceId']",
+                  "item/awe_Actor@odata.bind": "@concat('/systemusers(',variables('Caller'),')')",
+                  "item/awe_category": 920940001,
+                  "item/awe_resultcommitslotid": "@variables('Rejection')?['commitSlotId']",
+                  "item/awe_externalreference": "@variables('Canonical')?['externalReference']",
+                  "item/awe_status": "@variables('Rejection')?['status']",
+                  "entityName": "awe_operationresults",
+                  "item/awe_classification": "@variables('Canonical')?['classification']",
+                  "item/awe_requestinstanceid": "@variables('Canonical')?['instanceId']",
+                  "item/awe_operationresultid": "@variables('Canonical')?['operationId']",
+                  "item/awe_name": "Workflow business rejection",
+                  "item/awe_expectedrevision": "@variables('Canonical')?['expectedRevision']",
+                  "item/awe_code": "@variables('Rejection')?['code']",
+                  "item/awe_operation": "@variables('Canonical')?['operation']"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "CreateRecord"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "BusinessRejection_Persisted": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "commitSlotId": "@variables('Rejection')?['commitSlotId']",
+                  "category": 920940001,
+                  "revision": "@variables('Rejection')?['revision']",
+                  "code": "@variables('Rejection')?['code']",
+                  "status": "@variables('Rejection')?['status']",
+                  "instanceId": "@variables('Rejection')?['instanceId']"
+                }
+              },
+              "runAfter": {
+                "BusinessRejection_CreateFinal": [
+                  "Succeeded"
+                ]
+              },
+              "type": "SetVariable"
+            },
+            "BusinessRejection_FindFinal": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "$filter": "@concat('awe_operationresultid eq ',variables('Canonical')?['operationId'])",
+                  "$top": 1,
+                  "entityName": "awe_operationresults"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "BusinessRejection_CreateFinal": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              }
+            },
+            "BusinessRejection_Found": {
+              "expression": "@not(empty(outputs('BusinessRejection_FindFinal')?['body/value']))",
+              "actions": {
+                "BusinessRejection_Race_Owner": {
+                  "expression": "@and(not(empty(variables('Caller'))),equals(toLower(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['_awe_actor_value'],'')),variables('Caller')))",
+                  "actions": {
+                    "BusinessRejection_Race_Identity": {
+                      "expression": "@equals(toLower(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_operationresultid'],'')),variables('Canonical')?['operationId'])",
+                      "actions": {
+                        "BusinessRejection_Race_SameRequest": {
+                          "expression": "@and(equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_operation'],variables('Canonical')?['operation']),equals(toLower(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_requestinstanceid'],'')),coalesce(variables('Canonical')?['instanceId'],'')),equals(toLower(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_requestcommitslotid'],'')),coalesce(variables('Canonical')?['commitSlotId'],'')),equals(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_expectedrevision'],-1),coalesce(variables('Canonical')?['expectedRevision'],-1)),equals(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_classification'],''),coalesce(variables('Canonical')?['classification'],'')),equals(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_externalreference'],''),coalesce(variables('Canonical')?['externalReference'],'')))",
+                          "actions": {
+                            "BusinessRejection_Race_Integrity": {
+                              "expression": "@and(contains(createArray(920940000,920940001),first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_category']),not(empty(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_code'])),if(equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_category'],920940000),and(equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_code'],'Applied'),not(empty(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_resultinstanceid'])),not(empty(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_resultcommitslotid'])),if(equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_operation'],920940000),and(equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_status'],920940000),equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_revision'],1)),and(equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_status'],920940001),equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_revision'],add(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_expectedrevision'],-2),1)),equals(toLower(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_resultinstanceid'],'')),toLower(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_requestinstanceid'],''))),equals(toLower(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_resultcommitslotid'],'')),toLower(coalesce(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_requestcommitslotid'],'')))))),not(equals(first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_code'],'Applied'))))",
+                              "actions": {
+                                "BusinessRejection_Race_Replay": {
+                                  "inputs": {
+                                    "name": "Outcome",
+                                    "value": {
+                                      "commitSlotId": "@first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_resultcommitslotid']",
+                                      "category": "@first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_category']",
+                                      "revision": "@first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_revision']",
+                                      "code": "@first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_code']",
+                                      "status": "@first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_status']",
+                                      "instanceId": "@first(outputs('BusinessRejection_FindFinal')?['body/value'])?['awe_resultinstanceid']"
+                                    }
+                                  },
+                                  "runAfter": {},
+                                  "type": "SetVariable"
+                                }
+                              },
+                              "runAfter": {},
+                              "type": "If",
+                              "else": {
+                                "actions": {
+                                  "BusinessRejection_Race_Corrupt": {
+                                    "inputs": {
+                                      "name": "Outcome",
+                                      "value": {
+                                        "category": 920940003,
+                                        "code": "StoredResultIntegrityFailure"
+                                      }
+                                    },
+                                    "runAfter": {},
+                                    "type": "SetVariable"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {},
+                          "type": "If",
+                          "else": {
+                            "actions": {
+                              "BusinessRejection_Race_Mismatch": {
+                                "inputs": {
+                                  "name": "Outcome",
+                                  "value": {
+                                    "category": 920940002,
+                                    "code": "OperationContentMismatch"
+                                  }
+                                },
+                                "runAfter": {},
+                                "type": "SetVariable"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "BusinessRejection_Race_IdentityError": {
+                            "inputs": {
+                              "name": "Outcome",
+                              "value": {
+                                "category": 920940003,
+                                "code": "StoredResultIdentityFailure"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {},
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "BusinessRejection_Race_Forbidden": {
+                        "inputs": {
+                          "name": "Outcome",
+                          "value": {
+                            "category": 920940002,
+                            "code": "Forbidden"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "SetVariable"
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "BusinessRejection_FindFinal": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "else": {
+                "actions": {
+                  "BusinessRejection_PersistenceFailed": {
+                    "inputs": {
+                      "name": "Outcome",
+                      "value": {
+                        "category": 920940003,
+                        "code": "FinalRejectionPersistenceFailure"
+                      }
+                    },
+                    "runAfter": {},
+                    "type": "SetVariable"
+                  }
+                }
+              }
+            },
+            "BusinessRejection_LookupFailed": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "FinalRejectionLookupFailure"
+                }
+              },
+              "runAfter": {
+                "BusinessRejection_FindFinal": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Commit_Approval": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ],
+            "Commit_Approval_UnexpectedFailure": [
+              "Succeeded",
+              "Skipped"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Persist_Rejection_UnexpectedFailure": {
+          "expression": "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))",
+          "actions": {
+            "Persist_Rejection_UnexpectedFailure_Set": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "ProcessingFailure"
+                }
+              },
+              "runAfter": {},
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Persist_Rejection": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Verify_Shares": {
+          "expression": "@equals(variables('Outcome')?['category'],920940000)",
+          "actions": {
+            "Share_InstanceIdValid": {
+              "expression": "@and(equals(length(toLower(coalesce(variables('Outcome')?['instanceId'],''))),36),equals(length(replace(toLower(coalesce(variables('Outcome')?['instanceId'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(variables('Outcome')?['instanceId'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(variables('Outcome')?['instanceId'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(variables('Outcome')?['instanceId'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(variables('Outcome')?['instanceId'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(variables('Outcome')?['instanceId'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(variables('Outcome')?['instanceId'],'')),'                                    '),23,1),'-'))",
+              "actions": {
+                "Share_ReadInstance": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "$select": "awe_instanceid,_awe_applicant_value,_awe_approver_value",
+                      "$filter": "@concat('awe_instanceid eq ',toLower(coalesce(variables('Outcome')?['instanceId'],'')))",
+                      "$top": 1,
+                      "entityName": "awe_instances"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Share_ReadFailed": {
+                  "inputs": {
+                    "name": "Outcome",
+                    "value": {
+                      "category": 920940003,
+                      "code": "ShareInstanceLookupFailed"
+                    }
+                  },
+                  "runAfter": {
+                    "Share_ReadInstance": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "SetVariable"
+                },
+                "Share_InstanceFound": {
+                  "expression": "@equals(length(outputs('Share_ReadInstance')?['body/value']),1)",
+                  "actions": {
+                    "Share_ParticipantsValid": {
+                      "expression": "@and(equals(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['awe_instanceid'],'')),toLower(coalesce(variables('Outcome')?['instanceId'],''))),and(equals(length(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],''))),36),equals(length(replace(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),'                                    '),23,1),'-')),and(equals(length(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],''))),36),equals(length(replace(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')),'-','')),32),empty(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')),'-',''),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f','')),not(equals(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')),'00000000-0000-0000-0000-000000000000')),equals(substring(concat(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')),'                                    '),8,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')),'                                    '),13,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')),'                                    '),18,1),'-'),equals(substring(concat(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')),'                                    '),23,1),'-')),not(equals(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')))),if(equals(variables('Canonical')?['operation'],920940000),equals(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],'')),variables('Caller')),if(equals(variables('Canonical')?['operation'],920940001),equals(toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],'')),variables('Caller')),false)))",
+                      "actions": {
+                        "Share_GrantApplicant": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "parameters": {
+                              "item/PrincipalAccess": {
+                                "AccessMask": "ReadAccess",
+                                "Principal": {
+                                  "@@odata.type": "Microsoft.Dynamics.CRM.systemuser",
+                                  "systemuserid": "@toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_applicant_value'],''))"
+                                }
+                              },
+                              "actionName": "GrantAccess",
+                              "item/Target": "@concat('awe_instances(',toLower(coalesce(variables('Outcome')?['instanceId'],'')),')')"
+                            },
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "operationId": "PerformUnboundAction"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {}
+                        },
+                        "Share_ApplicantFailed": {
+                          "inputs": {
+                            "name": "Outcome",
+                            "value": {
+                              "category": 920940003,
+                              "code": "ApplicantSharingFailed"
+                            }
+                          },
+                          "runAfter": {
+                            "Share_GrantApplicant": [
+                              "Failed",
+                              "TimedOut"
+                            ]
+                          },
+                          "type": "SetVariable"
+                        },
+                        "Share_GrantApprover": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "parameters": {
+                              "item/PrincipalAccess": {
+                                "AccessMask": "ReadAccess",
+                                "Principal": {
+                                  "@@odata.type": "Microsoft.Dynamics.CRM.systemuser",
+                                  "systemuserid": "@toLower(coalesce(first(outputs('Share_ReadInstance')?['body/value'])?['_awe_approver_value'],''))"
+                                }
+                              },
+                              "actionName": "GrantAccess",
+                              "item/Target": "@concat('awe_instances(',toLower(coalesce(variables('Outcome')?['instanceId'],'')),')')"
+                            },
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "operationId": "PerformUnboundAction"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {
+                            "Share_GrantApplicant": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Share_ApproverFailed": {
+                          "inputs": {
+                            "name": "Outcome",
+                            "value": {
+                              "category": 920940003,
+                              "code": "ApproverSharingFailed"
+                            }
+                          },
+                          "runAfter": {
+                            "Share_GrantApprover": [
+                              "Failed",
+                              "TimedOut"
+                            ]
+                          },
+                          "type": "SetVariable"
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "Share_InvalidParticipants": {
+                            "inputs": {
+                              "name": "Outcome",
+                              "value": {
+                                "category": 920940003,
+                                "code": "InvalidShareParticipants"
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "SetVariable"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Share_ReadInstance": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Share_MissingInstance": {
+                        "inputs": {
+                          "name": "Outcome",
+                          "value": {
+                            "category": 920940003,
+                            "code": "ShareInstanceMissing"
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "SetVariable"
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {},
+              "type": "If",
+              "else": {
+                "actions": {
+                  "Share_InvalidInstanceId": {
+                    "inputs": {
+                      "name": "Outcome",
+                      "value": {
+                        "category": 920940003,
+                        "code": "InvalidShareInstanceId"
+                      }
+                    },
+                    "runAfter": {},
+                    "type": "SetVariable"
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Persist_Rejection": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ],
+            "Persist_Rejection_UnexpectedFailure": [
+              "Succeeded",
+              "Skipped"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Verify_Shares_UnexpectedFailure": {
+          "expression": "@and(equals(variables('Outcome')?['code'],'Unprocessed'),empty(variables('Rejection')))",
+          "actions": {
+            "Verify_Shares_UnexpectedFailure_Set": {
+              "inputs": {
+                "name": "Outcome",
+                "value": {
+                  "category": 920940003,
+                  "code": "ProcessingFailure"
+                }
+              },
+              "runAfter": {},
+              "type": "SetVariable"
+            }
+          },
+          "runAfter": {
+            "Verify_Shares": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {}
+          }
+        },
+        "Publish_Attempt": {
+          "expression": "@equals(variables('RequestLoaded'),true)",
+          "actions": {
+            "Attempt_Valid": {
+              "expression": "@and(not(empty(toLower(coalesce(variables('RequestRow')?['_createdonbehalfby_value'],variables('RequestRow')?['_createdby_value'],'')))),contains(createArray(920940000,920940001,920940002,920940003),variables('Outcome')?['category']),not(empty(variables('Outcome')?['code'])),if(equals(variables('Outcome')?['category'],920940000),and(equals(variables('Outcome')?['code'],'Applied'),not(empty(variables('Outcome')?['instanceId'])),not(empty(variables('Outcome')?['commitSlotId'])),greaterOrEquals(coalesce(variables('Outcome')?['revision'],-1),1),contains(createArray(920940000,920940001),variables('Outcome')?['status'])),not(equals(variables('Outcome')?['code'],'Applied'))))",
+              "actions": {
+                "Create_AttemptResult": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "item/awe_attemptresultid": "@triggerBody()?['awe_requestid']",
+                      "item/awe_instanceid": "@variables('Outcome')?['instanceId']",
+                      "item/awe_revision": "@variables('Outcome')?['revision']",
+                      "item/ownerid@odata.bind": "@concat('/systemusers(',toLower(coalesce(variables('RequestRow')?['_createdonbehalfby_value'],variables('RequestRow')?['_createdby_value'],'')),')')",
+                      "item/awe_operationid": "@toLower(coalesce(variables('RequestRow')?['awe_operationid'],''))",
+                      "item/awe_code": "@variables('Outcome')?['code']",
+                      "item/awe_category": "@variables('Outcome')?['category']",
+                      "item/awe_status": "@variables('Outcome')?['status']",
+                      "item/awe_commitslotid": "@variables('Outcome')?['commitSlotId']",
+                      "entityName": "awe_attemptresults",
+                      "item/awe_name": "Workflow attempt result"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Find_AttemptResult": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "$select": "awe_attemptresultid,_ownerid_value",
+                      "$filter": "@concat('awe_attemptresultid eq ',triggerBody()?['awe_requestid'])",
+                      "$top": 1,
+                      "entityName": "awe_attemptresults"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Create_AttemptResult": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  }
+                },
+                "Attempt_Found": {
+                  "expression": "@not(empty(outputs('Find_AttemptResult')?['body/value']))",
+                  "actions": {
+                    "Attempt_Owner": {
+                      "expression": "@equals(toLower(coalesce(first(outputs('Find_AttemptResult')?['body/value'])?['_ownerid_value'],'')),toLower(coalesce(variables('RequestRow')?['_createdonbehalfby_value'],variables('RequestRow')?['_createdby_value'],'')))",
+                      "actions": {
+                        "Existing_Attempt": {
+                          "inputs": "Existing immutable attempt result retained.",
+                          "runAfter": {},
+                          "type": "Compose"
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "If",
+                      "else": {
+                        "actions": {
+                          "Wrong_AttemptOwner": {
+                            "inputs": {
+                              "runError": {
+                                "message": "Existing attempt result belongs to another principal.",
+                                "code": "AttemptOwnerMismatch"
+                              },
+                              "runStatus": "Failed"
+                            },
+                            "runAfter": {},
+                            "type": "Terminate"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Find_AttemptResult": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "else": {
+                    "actions": {
+                      "Missing_Attempt": {
+                        "inputs": {
+                          "runError": {
+                            "message": "Attempt result creation failed and no existing result was found.",
+                            "code": "AttemptPersistenceFailure"
+                          },
+                          "runStatus": "Failed"
+                        },
+                        "runAfter": {},
+                        "type": "Terminate"
+                      }
+                    }
+                  }
+                },
+                "Attempt_LookupFailed": {
+                  "inputs": {
+                    "runError": {
+                      "message": "Cannot confirm whether an attempt result exists.",
+                      "code": "AttemptLookupFailure"
+                    },
+                    "runStatus": "Failed"
+                  },
+                  "runAfter": {
+                    "Find_AttemptResult": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "Terminate"
+                }
+              },
+              "runAfter": {},
+              "type": "If",
+              "else": {
+                "actions": {
+                  "Invalid_Attempt": {
+                    "inputs": {
+                      "runError": {
+                        "message": "No trustworthy response owner or valid result is available.",
+                        "code": "InvalidAttemptOutcome"
+                      },
+                      "runStatus": "Failed"
+                    },
+                    "runAfter": {},
+                    "type": "Terminate"
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Verify_Shares_UnexpectedFailure": [
+              "Succeeded",
+              "Skipped"
+            ],
+            "Verify_Shares": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "If",
+          "else": {
+            "actions": {
+              "Stop_WithoutRequest": {
+                "inputs": {
+                  "runError": {
+                    "message": "Cannot identify the response owner.",
+                    "code": "RequestReadFailed"
+                  },
+                  "runStatus": "Failed"
+                },
+                "runAfter": {},
+                "type": "Terminate"
+              }
+            }
+          }
+        }
+      },
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "type": "SecureObject",
+          "defaultValue": {}
+        },
+        "$connections": {
+          "type": "Object",
+          "defaultValue": {}
+        }
+      },
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "triggers": {
+        "On_Request": {
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "parameters": {
+              "subscriptionRequest/entityname": "awe_request",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/message": 1
+            },
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      }
+    },
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "connection": {
+          "connectionReferenceLogicalName": "awe_sharedcommondataserviceforapps_engine"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        },
+        "runtimeSource": "embedded"
+      }
+    }
+  }
+}
