@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Role id="{580b5fc2-3f53-4f27-8b95-f52edc91dd57}" name="Approval Workflow Engine Caller" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <IsCustomizable>1</IsCustomizable>
+  <IsAutoAssigned>0</IsAutoAssigned>
+  <RolePrivileges>
+    <RolePrivilege name="prvCreateawe_Request" level="Basic" />
+    <RolePrivilege name="prvReadawe_Request" level="Basic" />
+    <RolePrivilege name="prvReadawe_AttemptResult" level="Basic" />
+    <RolePrivilege name="prvReadawe_Instance" level="Basic" />
+    <RolePrivilege name="prvReadawe_History" level="Basic" />
+  </RolePrivileges>
+</Role>
